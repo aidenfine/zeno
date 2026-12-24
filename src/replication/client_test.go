@@ -1,16 +1,17 @@
 package replication
 
 import (
-	"google.golang.org/grpc"
 	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
-	"zeno/pb"
+	pb "zeno/proto"
 	"zeno/src/config"
 	"zeno/src/node"
 	"zeno/src/resp"
+
+	"google.golang.org/grpc"
 )
 
 type countingListener struct {

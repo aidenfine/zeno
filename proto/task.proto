@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-option go_package = "zeno/pb";
+option go_package = "zeno/proto";
 
 package task;
 

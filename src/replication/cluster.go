@@ -22,6 +22,7 @@ const (
 )
 
 type Cluster struct {
+	currentLeader string
 	nodes         []string // list of node ips (excludes the leader)
 	ipToContainer map[string]string
 	nodeState     map[string]int // ip: node state (0 - no read or write, 1 - read, 2 - write, 3 - read and write (normal state), 4 - node is down)
@@ -32,6 +33,7 @@ type Cluster struct {
 
 func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 	n := &Cluster{
+		currentLeader: cfg.Leader,
 		ipToContainer: make(map[string]string),
 		nodeState:     make(map[string]int),
 		desiredState:  make(map[string]int),

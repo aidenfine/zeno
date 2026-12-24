@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"zeno/pb"
+	pb "zeno/proto"
 	"zeno/src/logger"
 	"zeno/src/node"
 

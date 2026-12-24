@@ -2,7 +2,7 @@ package node
 
 import (
 	"context"
-	"zeno/pb"
+	pb "zeno/proto"
 	"zeno/src/handler"
 	"zeno/src/logger"
 	"zeno/src/resp"
@@ -22,7 +22,7 @@ func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest
 }
 
 func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequest) (*pb.ForwardCommandResponse, error) {
-	logger.Log.Debug("received command", flog.String("type", req.Command), flog.Array("command", req.Args))
+	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args))
 	handlerFunc, ok := handler.Handlers[req.Command]
 	if !ok {
 		return &pb.ForwardCommandResponse{Success: false, Error: "invalid command"}, nil

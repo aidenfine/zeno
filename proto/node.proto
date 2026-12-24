@@ -1,12 +1,13 @@
 syntax = "proto3";
 
-option go_package = "zeno/pb";
+option go_package = "zeno/proto";
 
 package Node;
 
 message ForwardCommandRequest {
-    string command = 1; // "SET", "GET"
-    repeated string args = 2; // ["key", "val"]
+    string from = 1; // where is this request coming from
+    string command = 2; // "SET", "GET"
+    repeated string args = 3; // ["key", "val"]
 }
 message ForwardCommandResponse {
     bool success = 1;

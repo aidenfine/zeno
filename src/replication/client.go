@@ -5,7 +5,7 @@ import (
 	"net"
 	"strconv"
 	"time"
-	"zeno/pb"
+	pb "zeno/proto"
 	"zeno/src/logger"
 	"zeno/src/resp"
 

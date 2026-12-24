@@ -4,7 +4,7 @@
 // 	protoc        v7.35.1
 // source: proto/node.proto
 
-package pb
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -23,8 +23,9 @@ const (
 
 type ForwardCommandRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Command       string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"` // "SET", "GET"
-	Args          []string               `protobuf:"bytes,2,rep,name=args,proto3" json:"args,omitempty"`       // ["key", "val"]
+	From          string                 `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`       // where is this request coming from
+	Command       string                 `protobuf:"bytes,2,opt,name=command,proto3" json:"command,omitempty"` // "SET", "GET"
+	Args          []string               `protobuf:"bytes,3,rep,name=args,proto3" json:"args,omitempty"`       // ["key", "val"]
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -57,6 +58,13 @@ func (x *ForwardCommandRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ForwardCommandRequest.ProtoReflect.Descriptor instead.
 func (*ForwardCommandRequest) Descriptor() ([]byte, []int) {
 	return file_proto_node_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ForwardCommandRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
 }
 
 func (x *ForwardCommandRequest) GetCommand() string {
@@ -234,10 +242,11 @@ var File_proto_node_proto protoreflect.FileDescriptor
 
 const file_proto_node_proto_rawDesc = "" +
 	"\n" +
-	"\x10proto/node.proto\x12\x04Node\"E\n" +
-	"\x15ForwardCommandRequest\x12\x18\n" +
-	"\acommand\x18\x01 \x01(\tR\acommand\x12\x12\n" +
-	"\x04args\x18\x02 \x03(\tR\x04args\"t\n" +
+	"\x10proto/node.proto\x12\x04Node\"Y\n" +
+	"\x15ForwardCommandRequest\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x18\n" +
+	"\acommand\x18\x02 \x01(\tR\acommand\x12\x12\n" +
+	"\x04args\x18\x03 \x03(\tR\x04args\"t\n" +
 	"\x16ForwardCommandResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\tR\x06result\x12\x14\n" +
@@ -249,7 +258,8 @@ const file_proto_node_proto_rawDesc = "" +
 	"\bresponse\x18\x01 \x01(\tR\bresponse2\xa0\x01\n" +
 	"\vNodeService\x12K\n" +
 	"\x0eForwardCommand\x12\x1b.Node.ForwardCommandRequest\x1a\x1c.Node.ForwardCommandResponse\x12D\n" +
-	"\tHeartbeat\x12\x1a.Node.NodeHeartbeatRequest\x1a\x1b.Node.NodeHeartbeatResponseB\tZ\azeno/pbb\x06proto3"
+	"\tHeartbeat\x12\x1a.Node.NodeHeartbeatRequest\x1a\x1b.Node.NodeHeartbeatResponseB\fZ\n" +
+	"zeno/protob\x06proto3"
 
 var (
 	file_proto_node_proto_rawDescOnce sync.Once

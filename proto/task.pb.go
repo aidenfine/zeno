@@ -4,7 +4,7 @@
 // 	protoc        v7.35.1
 // source: proto/task.proto
 
-package pb
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -184,7 +184,8 @@ const file_proto_task_proto_rawDesc = "" +
 	"\x10SendTaskResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess2H\n" +
 	"\vTaskService\x129\n" +
-	"\bSendTask\x12\x15.task.SendTaskRequest\x1a\x16.task.SendTaskResponseB\tZ\azeno/pbb\x06proto3"
+	"\bSendTask\x12\x15.task.SendTaskRequest\x1a\x16.task.SendTaskResponseB\fZ\n" +
+	"zeno/protob\x06proto3"
 
 var (
 	file_proto_task_proto_rawDescOnce sync.Once
