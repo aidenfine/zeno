@@ -6,27 +6,17 @@ import (
 	"net"
 	"testing"
 	"time"
-	"zeno/pb"
-	"zeno/src/config"
-	"zeno/src/controlplane"
-	"zeno/src/node"
-	"zeno/src/utils"
 
-	"google.golang.org/grpc"
+	"zeno/src/config"
+	"zeno/src/replication"
+
+	"zeno/src/utils"
 )
 
-func TestGatewayRoutesToIndependentNode(t *testing.T) {
-	nodeListener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := grpc.NewServer()
-	pb.RegisterNodeServiceServer(server, &node.NodeServer{})
-	go server.Serve(nodeListener)
-	defer server.Stop()
+func TestLeaderServesWithoutRPC(t *testing.T) {
 	cfg := config.Default()
-	addr := nodeListener.Addr().String()
-	cluster, err := controlplane.New(config.ClusterConfig{Leader: addr, Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC)
+	addr := "leader"
+	cluster, err := replication.New(config.ClusterConfig{Leader: addr, Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC)
 	if err != nil {
 		t.Fatal(err)
 	}
