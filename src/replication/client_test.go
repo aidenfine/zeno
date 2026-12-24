@@ -1,4 +1,4 @@
-package controlplane
+package replication
 
 import (
 	"google.golang.org/grpc"
@@ -38,7 +38,7 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 	defer server.Stop()
 	cfg := config.Default()
 	addr := listener.Addr().String()
-	cluster, err := New(config.ClusterConfig{Leader: addr, Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC)
+	cluster, err := New(config.ClusterConfig{Leader: "leader", Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			if i%2 == 0 {
-				result, err := cluster.SendCommand("PING", []resp.Value{})
+				result, err := cluster.peer(addr).forwardCommand("PING", []resp.Value{})
 				if err != nil || result.Result != "PONG" {
 					t.Errorf("PING: %v, %v", result, err)
 				}

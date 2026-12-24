@@ -15,8 +15,8 @@ import (
 	"google.golang.org/grpc"
 )
 
-// This executable deliberately has no dependency on the coordinator or gateway.
 func main() {
+	configPath := flag.String("config", "", "serve client requests as leader with this cluster configuration")
 	listen := flag.String("listen", ":6380", "internal node RPC listen address")
 	hostname, err := os.Hostname()
 	if err != nil || hostname == "" {
@@ -26,6 +26,13 @@ func main() {
 	flag.Parse()
 	logger.Init(*name)
 	defer logger.Log.Close()
+	if *configPath != "" {
+		if err := runLeader(*configPath); err != nil {
+			logger.Log.Error("leader failed", flog.String("error", err.Error()))
+			os.Exit(1)
+		}
+		return
+	}
 	l, err := net.Listen("tcp", *listen)
 	if err != nil {
 		logger.Log.Error("node listen failed", flog.String("error", err.Error()))

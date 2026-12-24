@@ -1,48 +1,50 @@
 # Zeno
 
-A key value store with separate control plane and storage node runners.
+Zeno is an in-memory key-value store. Clients connect directly to the configured
+leader on port 6379. The leader executes reads and writes locally and sends
+successful writes asynchronously to writable followers over gRPC.
 
-## Run locally
+## Local Docker cluster
 
-Build both binaries with Go 1.26.10:
+With Docker and Compose v2.23.1 or newer:
 
 ```sh
-make build
+make docker-up N=3
+redis-cli -h 127.0.0.1 -p 6379 SET greeting hello
+redis-cli -h 127.0.0.1 -p 6379 GET greeting
+make docker-down
 ```
 
-Run each command in its own terminal:
+N counts all nodes, including the leader (node-1). The default is three.
+N=1 runs a standalone leader. Re-run docker-up with a different count to resize.
+Removing or recreating containers discards their in-memory data, including when
+the leader is recreated to apply a changed cluster configuration.
+
+## Run from source
+
+With Go 1.26.10, run `make build`. Start the following commands in separate
+terminals from the repository root:
 
 ```sh
-./bin/zeno-node --name node-a --listen 127.0.0.1:6380
 ./bin/zeno-node --name node-b --listen 127.0.0.1:6381
-./bin/zeno-controlplane --config examples/local.yaml
+./bin/zeno-node --name node-a --config examples/local.yaml
 ```
 
-Connect clients to the control plane:
-
-```sh
-redis-cli -p 6379 SET greeting hello
-redis-cli -p 6379 GET greeting
-```
-
-`make run` starts the control plane; `make run-node` starts a node. Both accept
-flags through `ARGS`. The old combined `cmd/zeno` entry point has been removed.
+Passing --config starts the leader's RESP listener. The leader excludes its
+own cluster.leader entry when connecting to followers. Each follower listens
+for replication on its --listen address.
 
 ## Deploy
 
-Build distinct images from the same repository:
+Build the shared image with `docker build -t zeno-node .`. On each follower
+machine, run `docker run -d -p 6380:6380 zeno-node`. Set cluster.leader and
+cluster.nodes in zeno.yaml to the addresses of your deployment. On the designated
+leader machine, start the client endpoint:
 
 ```sh
-docker build --target node -t zeno-node .
-docker build --target controlplane -t zeno-controlplane .
+docker run -d -p 6379:6379 -v "$PWD/zeno.yaml:/app/zeno.yaml:ro" \
+  zeno-node --config /app/zeno.yaml
 ```
 
-The final node image contains only the node binary, without the source tree or
-control plane binary. Deploy one node container per storage machine and one
-control plane container with your cluster configuration mounted:
-
-```sh
-docker run --rm -p 6380:6380 zeno-node
-docker run --rm -p 6379:6379 \
-  -v "$PWD/zeno.yaml:/app/zeno.yaml:ro" zeno-controlplane
-```
+Leader selection is static. If the leader stops, client requests stop until a
+leader is available at the client endpoint.

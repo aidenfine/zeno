@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"flag"
 	"net"
 	"os"
 	"os/signal"
@@ -10,32 +9,20 @@ import (
 	"syscall"
 	"time"
 	"zeno/src/config"
-	"zeno/src/controlplane"
 	"zeno/src/gateway"
 	"zeno/src/logger"
+	"zeno/src/replication"
 	"zeno/src/utils"
 
 	"github.com/aidenfine/flog"
 )
 
-func main() {
-	path := flag.String("config", "zeno.yaml", "control-plane configuration file")
-	name := flag.String("name", "zeno-controlplane", "service name used in logs")
-	flag.Parse()
-	logger.Init(*name)
-	defer logger.Log.Close()
-	if err := run(*path); err != nil {
-		logger.Log.Error("control plane failed", flog.String("error", err.Error()))
-		os.Exit(1)
-	}
-}
-
-func run(path string) error {
+func runLeader(path string) error {
 	cfg, err := config.Load(path)
 	if err != nil {
 		return err
 	}
-	cluster, err := controlplane.New(cfg.Cluster, cfg.RPC)
+	cluster, err := replication.New(cfg.Cluster, cfg.RPC)
 	if err != nil {
 		return err
 	}
@@ -69,6 +56,6 @@ func run(path string) error {
 			}
 		}
 	}()
-	logger.Log.Info("control plane listening", flog.String("address", l.Addr().String()))
+	logger.Log.Info("leader listening", flog.String("address", l.Addr().String()))
 	return gateway.Serve(ctx, l, cluster, queue)
 }

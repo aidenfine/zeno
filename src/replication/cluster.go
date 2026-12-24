@@ -1,25 +1,17 @@
-package controlplane
+package replication
 
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"sync"
 	"zeno/src/config"
+	"zeno/src/handler"
 	"zeno/src/logger"
 	"zeno/src/resp"
 	"zeno/src/utils"
 
-	"zeno/pb"
-
 	"github.com/aidenfine/flog"
 )
-
-// Cluster holds cluster membership and coordination policy: who the leader
-// is, which peers exist, and whether *this* process should be acting as
-// coordinator. This is the control-plane view of the cluster. Outbound RPC
-// mechanics live in peerClient (client.go); the data-plane server that
-// applies commands lives in the node package (node/server.go).
 
 const (
 	NoReadOrWriteState = 0
@@ -30,20 +22,16 @@ const (
 )
 
 type Cluster struct {
-	leader        string   // ip
 	nodes         []string // list of node ips (excludes the leader)
 	ipToContainer map[string]string
 	nodeState     map[string]int // ip: node state (0 - no read or write, 1 - read, 2 - write, 3 - read and write (normal state), 4 - node is down)
-	rrCounter     uint64         // round-robin cursor for read routing
 	desiredState  map[string]int
 	peers         map[string]*peerClient
 	mu            sync.Mutex
 }
 
-// New builds the coordinator from configuration. Only the control-plane process owns it.
 func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 	n := &Cluster{
-		leader:        cfg.Leader,
 		ipToContainer: make(map[string]string),
 		nodeState:     make(map[string]int),
 		desiredState:  make(map[string]int),
@@ -56,6 +44,9 @@ func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 			n.Close()
 			return nil, fmt.Errorf("invalid state %q for node %s", node.State, node.IP)
 		}
+		if node.IP == cfg.Leader {
+			continue
+		}
 		peer, err := newPeerClient(node.IP, rpc.DialPort, rpc.Timeout.Duration)
 		if err != nil {
 			n.Close()
@@ -65,9 +56,7 @@ func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 		n.ipToContainer[node.IP] = node.Name
 		n.nodeState[node.IP] = state
 		n.desiredState[node.IP] = state
-		if node.IP != cfg.Leader {
-			n.nodes = append(n.nodes, node.IP)
-		}
+		n.nodes = append(n.nodes, node.IP)
 	}
 	return n, nil
 }
@@ -150,7 +139,7 @@ func (n *Cluster) SendHeartbeat() ([]string, error) {
 		wg          sync.WaitGroup
 		failedNodes = []string{}
 	)
-	for _, node := range append([]string{n.leader}, n.nodes...) {
+	for _, node := range n.nodes {
 		wg.Add(1)
 		go func(node string) {
 			defer wg.Done()
@@ -167,42 +156,17 @@ func (n *Cluster) SendHeartbeat() ([]string, error) {
 	return failedNodes, nil
 }
 
-// writeCommands classifies which verbs mutate state. Everything else is
-// treated as a read and can be served by any read-capable replica.
-var writeCommands = map[string]bool{
-	"SET":  true,
-	"HSET": true,
-}
-
-func isWrite(command string) bool {
-	return writeCommands[command]
-}
-
-// SendCommand is the single client-facing entry point: the client talks to
-// the control plane and we decide where the command goes. Writes go to the
-// leader (source of truth) and replicate to healthy followers; reads are
-// served by any healthy read-capable replica.
-func (n *Cluster) SendCommand(command string, args []resp.Value) (*pb.ForwardCommandResponse, error) {
-	if isWrite(command) {
-		return n.routeWrite(command, args)
+// SendCommand executes client requests against the leader's local store.
+func (n *Cluster) SendCommand(command string, args []resp.Value) resp.Value {
+	apply, ok := handler.Handlers[command]
+	if !ok {
+		return resp.Value{Type: "error", Str: "ERR invalid command"}
 	}
-	return n.routeRead(command, args)
-}
-
-// routeWrite applies the write on the leader, then asynchronously replicates
-// it to every follower that is currently write-capable. The leader's result
-// is what the client sees; replication is fire-and-forget.
-func (n *Cluster) routeWrite(command string, args []resp.Value) (*pb.ForwardCommandResponse, error) {
-	result, err := n.peer(n.leader).forwardCommand(command, args)
-	if err != nil {
-		return nil, err
+	result := apply(args)
+	if result.Type == "error" || (command != "SET" && command != "HSET") {
+		return result
 	}
-
 	for _, node := range n.nodes {
-		// skip leader node.
-		if node == n.leader {
-			continue
-		}
 		n.mu.Lock()
 		state := n.nodeState[node]
 		n.mu.Unlock()
@@ -219,43 +183,5 @@ func (n *Cluster) routeWrite(command string, args []resp.Value) (*pb.ForwardComm
 		}(node)
 	}
 
-	return result, nil
-}
-
-// routeRead picks one healthy read-capable node and serves the read from it.
-func (n *Cluster) routeRead(command string, args []resp.Value) (*pb.ForwardCommandResponse, error) {
-	target := n.pickReadNode()
-	if target == "" {
-		return nil, errors.New("no read-capable node available")
-	}
-	return n.peer(target).forwardCommand(command, args)
-}
-
-// pickReadNode round-robins across all read-capable nodes (leader included).
-// Sorting gives a stable order so the round-robin counter is meaningful even
-// though nodeState iteration order is random.
-func (n *Cluster) pickReadNode() string {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-
-	candidates := make([]string, 0, len(n.nodeState))
-	for ip, state := range n.nodeState {
-		if state == ReadAndWriteState || state == ReadState {
-			candidates = append(candidates, ip)
-		}
-	}
-	if len(candidates) == 0 {
-		return ""
-	}
-	sort.Strings(candidates)
-
-	target := candidates[n.rrCounter%uint64(len(candidates))]
-	n.rrCounter++
-	return target
-}
-
-func (n *Cluster) printNodes() {
-	for _, v := range n.nodes {
-		logger.Log.Info("node", flog.String("address", v))
-	}
+	return result
 }
