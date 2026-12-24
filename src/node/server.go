@@ -14,6 +14,11 @@ type NodeServer struct {
 	pb.UnimplementedNodeServiceServer
 }
 
+// State for each node, helps with electing a new leader. Knowing how long a node has been alive for.
+type NodeState struct {
+	CurrentTerm uint64 // time for which a node has been alive (in seconds) max would be 584.94 billion years
+}
+
 func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
 	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping))
 	return &pb.NodeHeartbeatResponse{
@@ -39,4 +44,8 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 		result = res.Str
 	}
 	return &pb.ForwardCommandResponse{Success: true, Result: result, Type: res.Type}, nil
+}
+
+func NewNodeState() *NodeState {
+	return &NodeState{CurrentTerm: 0}
 }

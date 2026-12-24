@@ -6,10 +6,16 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
+	"time"
 	pb "zeno/proto"
+	"zeno/src/config"
+	"zeno/src/gateway"
 	"zeno/src/logger"
 	"zeno/src/node"
+	"zeno/src/replication"
+	"zeno/src/utils"
 
 	"github.com/aidenfine/flog"
 	"google.golang.org/grpc"
@@ -38,6 +44,17 @@ func main() {
 		logger.Log.Error("node listen failed", flog.String("error", err.Error()))
 		os.Exit(1)
 	}
+
+	// start currentTerm updater
+	nodeState := node.NewNodeState()
+	termCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go utils.RunEveryNTime(termCtx, 1*time.Second, func() {
+		// update every 1 second
+		nodeState.CurrentTerm++
+		logger.Log.Info("node current term", "current term", nodeState.CurrentTerm)
+	})
+
 	server := grpc.NewServer()
 	pb.RegisterNodeServiceServer(server, &node.NodeServer{})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -48,4 +65,49 @@ func main() {
 		logger.Log.Error("node failed", flog.String("error", err.Error()))
 		os.Exit(1)
 	}
+
+}
+
+// we should rework this honestly, just vote for a leader at the start or something.
+func runLeader(path string) error {
+	cfg, err := config.Load(path)
+	if err != nil {
+		return err
+	}
+	cluster, err := replication.New(cfg.Cluster, cfg.RPC)
+	if err != nil {
+		return err
+	}
+	defer cluster.Close()
+	l, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.Server.RESPPort)))
+	if err != nil {
+		return err
+	}
+	defer l.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	queue := utils.NewQueue[utils.Message]()
+	go func() {
+		ticker := time.NewTicker(cfg.Heartbeat.Interval.Duration)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				failed, err := cluster.SendHeartbeat()
+				if err != nil {
+					logger.Log.Error("heartbeat failed", flog.String("error", err.Error()))
+					continue
+				}
+				for _, addr := range cluster.ReconcileHealth(failed) {
+					if err := cluster.RestartNode(addr, queue); err != nil {
+						logger.Log.Error("node recovery failed", flog.String("node", addr), flog.String("error", err.Error()))
+					}
+				}
+			}
+		}
+	}()
+	logger.Log.Info("leader listening", flog.String("address", l.Addr().String()))
+	return gateway.Serve(ctx, l, cluster, queue)
 }
