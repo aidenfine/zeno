@@ -27,6 +27,7 @@ func (l *countingListener) Accept() (net.Conn, error) {
 	return conn, err
 }
 
+// TODO: fix race condition
 func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -34,7 +35,7 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 	}
 	counted := &countingListener{Listener: listener}
 	server := grpc.NewServer()
-	pb.RegisterNodeServiceServer(server, &node.NodeServer{})
+	pb.RegisterNodeServiceServer(server, &node.NodeServer{NodeState: &node.NodeState{}})
 	go server.Serve(counted)
 	defer server.Stop()
 	cfg := config.Default()
@@ -51,7 +52,7 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 			defer wg.Done()
 			if i%2 == 0 {
 				result, err := cluster.peer(addr).forwardCommand("PING", []resp.Value{})
-				if err != nil || result.Result != "PONG" {
+				if err != nil || result.Sucess != true {
 					t.Errorf("PING: %v, %v", result, err)
 				}
 			} else {

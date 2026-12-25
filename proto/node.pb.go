@@ -393,7 +393,8 @@ func (x *ForwardCommandResponseV2) GetConflictTerm() int32 {
 type Message struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
-	Command       string                 `protobuf:"bytes,2,opt,name=command,proto3" json:"command,omitempty"` // we will need to serialize and deserialize
+	Command       string                 `protobuf:"bytes,2,opt,name=command,proto3" json:"command,omitempty"`
+	Args          []string               `protobuf:"bytes,3,rep,name=args,proto3" json:"args,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -442,6 +443,13 @@ func (x *Message) GetCommand() string {
 	return ""
 }
 
+func (x *Message) GetArgs() []string {
+	if x != nil {
+		return x.Args
+	}
+	return nil
+}
+
 var File_proto_node_proto protoreflect.FileDescriptor
 
 const file_proto_node_proto_rawDesc = "" +
@@ -471,12 +479,13 @@ const file_proto_node_proto_rawDesc = "" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x16\n" +
 	"\x06sucess\x18\x02 \x01(\bR\x06sucess\x12%\n" +
 	"\x0econflict_index\x18\x03 \x01(\x05R\rconflictIndex\x12#\n" +
-	"\rconflict_term\x18\x04 \x01(\x05R\fconflictTerm\"7\n" +
+	"\rconflict_term\x18\x04 \x01(\x05R\fconflictTerm\"K\n" +
 	"\aMessage\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x18\n" +
-	"\acommand\x18\x02 \x01(\tR\acommand2\xf3\x01\n" +
-	"\vNodeService\x12K\n" +
-	"\x0eForwardCommand\x12\x1b.Node.ForwardCommandRequest\x1a\x1c.Node.ForwardCommandResponse\x12Q\n" +
+	"\acommand\x18\x02 \x01(\tR\acommand\x12\x12\n" +
+	"\x04args\x18\x03 \x03(\tR\x04args2\xf5\x01\n" +
+	"\vNodeService\x12M\n" +
+	"\x0eForwardCommand\x12\x1b.Node.ForwardCommandRequest\x1a\x1e.Node.ForwardCommandResponseV2\x12Q\n" +
 	"\x10ForwardCommandV2\x12\x1d.Node.ForwardCommandRequestV2\x1a\x1e.Node.ForwardCommandResponseV2\x12D\n" +
 	"\tHeartbeat\x12\x1a.Node.NodeHeartbeatRequest\x1a\x1b.Node.NodeHeartbeatResponseB\fZ\n" +
 	"zeno/protob\x06proto3"
@@ -508,7 +517,7 @@ var file_proto_node_proto_depIdxs = []int32{
 	0, // 1: Node.NodeService.ForwardCommand:input_type -> Node.ForwardCommandRequest
 	4, // 2: Node.NodeService.ForwardCommandV2:input_type -> Node.ForwardCommandRequestV2
 	2, // 3: Node.NodeService.Heartbeat:input_type -> Node.NodeHeartbeatRequest
-	1, // 4: Node.NodeService.ForwardCommand:output_type -> Node.ForwardCommandResponse
+	5, // 4: Node.NodeService.ForwardCommand:output_type -> Node.ForwardCommandResponseV2
 	5, // 5: Node.NodeService.ForwardCommandV2:output_type -> Node.ForwardCommandResponseV2
 	3, // 6: Node.NodeService.Heartbeat:output_type -> Node.NodeHeartbeatResponse
 	4, // [4:7] is the sub-list for method output_type

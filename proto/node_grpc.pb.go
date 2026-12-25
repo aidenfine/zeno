@@ -28,7 +28,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type NodeServiceClient interface {
-	ForwardCommand(ctx context.Context, in *ForwardCommandRequest, opts ...grpc.CallOption) (*ForwardCommandResponse, error)
+	ForwardCommand(ctx context.Context, in *ForwardCommandRequest, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error)
 	ForwardCommandV2(ctx context.Context, in *ForwardCommandRequestV2, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error)
 	Heartbeat(ctx context.Context, in *NodeHeartbeatRequest, opts ...grpc.CallOption) (*NodeHeartbeatResponse, error)
 }
@@ -41,9 +41,9 @@ func NewNodeServiceClient(cc grpc.ClientConnInterface) NodeServiceClient {
 	return &nodeServiceClient{cc}
 }
 
-func (c *nodeServiceClient) ForwardCommand(ctx context.Context, in *ForwardCommandRequest, opts ...grpc.CallOption) (*ForwardCommandResponse, error) {
+func (c *nodeServiceClient) ForwardCommand(ctx context.Context, in *ForwardCommandRequest, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ForwardCommandResponse)
+	out := new(ForwardCommandResponseV2)
 	err := c.cc.Invoke(ctx, NodeService_ForwardCommand_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func (c *nodeServiceClient) Heartbeat(ctx context.Context, in *NodeHeartbeatRequ
 // All implementations must embed UnimplementedNodeServiceServer
 // for forward compatibility.
 type NodeServiceServer interface {
-	ForwardCommand(context.Context, *ForwardCommandRequest) (*ForwardCommandResponse, error)
+	ForwardCommand(context.Context, *ForwardCommandRequest) (*ForwardCommandResponseV2, error)
 	ForwardCommandV2(context.Context, *ForwardCommandRequestV2) (*ForwardCommandResponseV2, error)
 	Heartbeat(context.Context, *NodeHeartbeatRequest) (*NodeHeartbeatResponse, error)
 	mustEmbedUnimplementedNodeServiceServer()
@@ -88,7 +88,7 @@ type NodeServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedNodeServiceServer struct{}
 
-func (UnimplementedNodeServiceServer) ForwardCommand(context.Context, *ForwardCommandRequest) (*ForwardCommandResponse, error) {
+func (UnimplementedNodeServiceServer) ForwardCommand(context.Context, *ForwardCommandRequest) (*ForwardCommandResponseV2, error) {
 	return nil, status.Error(codes.Unimplemented, "method ForwardCommand not implemented")
 }
 func (UnimplementedNodeServiceServer) ForwardCommandV2(context.Context, *ForwardCommandRequestV2) (*ForwardCommandResponseV2, error) {

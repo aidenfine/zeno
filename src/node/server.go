@@ -17,6 +17,7 @@ type NodeServer struct {
 	ExpectedHeartbeatInterval time.Duration // ExpectedHeartbeatInterval gives the expected heartbeat interval
 }
 
+// TODO: fix race condition here. (low prio most likely wont happen)
 func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
 	s.NodeState.lastHeartbeat = time.Now().Unix()
 	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping), "time", s.NodeState.lastHeartbeat)
@@ -26,11 +27,17 @@ func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest
 
 }
 
-func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequest) (*pb.ForwardCommandResponse, error) {
+func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequest) (*pb.ForwardCommandResponseV2, error) {
 	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args))
 	handlerFunc, ok := handler.Handlers[req.Command]
 	if !ok {
-		return &pb.ForwardCommandResponse{Success: false, Error: "invalid command"}, nil
+		return &pb.ForwardCommandResponseV2{
+				Term:          s.NodeState.currentTerm,
+				Sucess:        false,
+				ConflictIndex: -1,
+				ConflictTerm:  -1,
+			},
+			nil
 	}
 
 	args := make([]resp.Value, len(req.Args))
@@ -43,7 +50,13 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 	if result == "" {
 		result = res.Str
 	}
-	return &pb.ForwardCommandResponse{Success: true, Result: result, Type: res.Type}, nil
+	// at this point we assume nothing went wrong?
+	return &pb.ForwardCommandResponseV2{
+		Term:          s.NodeState.currentTerm,
+		Sucess:        true,
+		ConflictIndex: -1,
+		ConflictTerm:  -1,
+	}, nil
 }
 
 func (s *NodeServer) HasLeaderSentHeartbeat() bool {

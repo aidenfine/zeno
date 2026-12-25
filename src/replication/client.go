@@ -48,7 +48,7 @@ func (p *peerClient) heartbeat() (*pb.NodeHeartbeatResponse, error) {
 	return resp, nil
 }
 
-func (p *peerClient) forwardCommand(command string, args []resp.Value) (*pb.ForwardCommandResponse, error) {
+func (p *peerClient) forwardCommand(command string, args []resp.Value) (*pb.ForwardCommandResponseV2, error) {
 	strArgs := make([]string, len(args))
 	for i, a := range args {
 		strArgs[i] = a.Bulk
