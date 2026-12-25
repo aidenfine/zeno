@@ -2,7 +2,8 @@ package node
 
 import (
 	"context"
-	"zeno/pb"
+	"time"
+	pb "zeno/proto"
 	"zeno/src/handler"
 	"zeno/src/logger"
 	"zeno/src/resp"
@@ -12,17 +13,21 @@ import (
 
 type NodeServer struct {
 	pb.UnimplementedNodeServiceServer
+	NodeState                 *NodeState    // NodeState struct
+	ExpectedHeartbeatInterval time.Duration // ExpectedHeartbeatInterval gives the expected heartbeat interval
 }
 
 func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
-	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping))
+	s.NodeState.lastHeartbeat = time.Now().Unix()
+	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping), "time", s.NodeState.lastHeartbeat)
 	return &pb.NodeHeartbeatResponse{
 		Response: "OK",
 	}, nil
+
 }
 
 func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequest) (*pb.ForwardCommandResponse, error) {
-	logger.Log.Debug("received command", flog.String("type", req.Command), flog.Array("command", req.Args))
+	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args))
 	handlerFunc, ok := handler.Handlers[req.Command]
 	if !ok {
 		return &pb.ForwardCommandResponse{Success: false, Error: "invalid command"}, nil
@@ -39,4 +44,11 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 		result = res.Str
 	}
 	return &pb.ForwardCommandResponse{Success: true, Result: result, Type: res.Type}, nil
+}
+
+func (s *NodeServer) HasLeaderSentHeartbeat() bool {
+	lastHeartbeat := time.Unix(s.NodeState.lastHeartbeat, 0)
+	deadline := lastHeartbeat.Add(s.ExpectedHeartbeatInterval + 250*time.Millisecond) // 250 ms grace period
+	logger.Log.Info("HasLeaderSentHeartbeat", "deadline", deadline, "lastHeartbeat", lastHeartbeat)
+	return time.Now().Before(deadline)
 }

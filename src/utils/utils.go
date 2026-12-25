@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"context"
 	"time"
 	"zeno/src/logger"
 
@@ -33,4 +34,18 @@ func RunOnInterval(interval time.Duration, stopChan <-chan struct{}, fn func() (
 			}
 		}
 	}()
+}
+
+func RunEveryNTime(ctx context.Context, internval time.Duration, task func()) {
+	ticker := time.NewTicker(internval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			task()
+		}
+	}
 }

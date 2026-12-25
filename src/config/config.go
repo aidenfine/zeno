@@ -67,7 +67,7 @@ type NodeConfig struct {
 func Default() *Config {
 	return &Config{
 		Server:    ServerConfig{RESPPort: 6379, GRPCPort: 6380},
-		Heartbeat: HeartbeatConfig{Interval: Duration{30 * time.Second}},
+		Heartbeat: HeartbeatConfig{Interval: Duration{5 * time.Second}},
 		RPC:       RPCConfig{DialPort: 6380, Timeout: Duration{2 * time.Second}},
 		Storage: StorageConfig{
 			AOFEnabled:    false,

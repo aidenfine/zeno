@@ -4,7 +4,7 @@
 // - protoc             v7.35.1
 // source: proto/task.proto
 
-package pb
+package proto
 
 import (
 	context "context"

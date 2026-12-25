@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+option go_package = "zeno/proto";
+
+package Election;
+
+
+message RequestVote {
+    string term = 1;
+    string nodeId = 2;
+}
+
+message RequestVoteResponse {
+    string response =1;
+}
+
+service ElectionService {
+    rpc ElectionVote(RequestVote) returns (RequestVoteResponse);
+}
