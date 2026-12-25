@@ -27,8 +27,8 @@ func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest
 
 }
 
-func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequest) (*pb.ForwardCommandResponseV2, error) {
-	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args))
+func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequestV2) (*pb.ForwardCommandResponseV2, error) {
+	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args), "node state term", s.NodeState.currentTerm)
 	handlerFunc, ok := handler.Handlers[req.Command]
 	if !ok {
 		return &pb.ForwardCommandResponseV2{

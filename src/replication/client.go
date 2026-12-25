@@ -55,10 +55,11 @@ func (p *peerClient) forwardCommand(command string, args []resp.Value) (*pb.Forw
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), p.timeout)
 	defer cancel()
-	resp, err := p.client.ForwardCommand(ctx, &pb.ForwardCommandRequest{
+	resp, err := p.client.ForwardCommand(ctx, &pb.ForwardCommandRequestV2{
 		Command: command,
 		Args:    strArgs,
 	})
+	logger.Log.Info("response from forward command", "repsonse", resp)
 	if err != nil {
 		logger.Log.Error("failed to send message to node", flog.String("error", err.Error()))
 		return nil, err
