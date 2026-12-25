@@ -7,7 +7,7 @@ server:
   grpc_port: 6380 # legacy field; nodes use --listen instead
 
 heartbeat:
-  interval: 30s # how often the leader pings peers
+  interval: 5s # how often the leader pings peers NOTE: since this config is janky, if I update this update in main.go as well.
 
 rpc:
   dial_port: 6380 # port used to dial peers (their grpc_port)

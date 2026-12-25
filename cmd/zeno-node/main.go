@@ -32,6 +32,13 @@ func main() {
 	flag.Parse()
 	logger.Init(*name)
 	defer logger.Log.Close()
+
+	nodeState := node.NewNodeState()
+	nodeServer := &node.NodeServer{
+		NodeState:                 nodeState,
+		ExpectedHeartbeatInterval: time.Second * 5, // hardcoded but whatever
+	}
+
 	if *configPath != "" {
 		if err := runLeader(*configPath); err != nil {
 			logger.Log.Error("leader failed", flog.String("error", err.Error()))
@@ -45,18 +52,18 @@ func main() {
 		os.Exit(1)
 	}
 
-	// start currentTerm updater
-	nodeState := node.NewNodeState()
+	server := grpc.NewServer()
+	pb.RegisterNodeServiceServer(server, nodeServer)
+
+	// run to check if if leader has sent heartbeat
 	termCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go utils.RunEveryNTime(termCtx, 1*time.Second, func() {
-		// update every 1 second
-		nodeState.CurrentTerm++
-		logger.Log.Info("node current term", "current term", nodeState.CurrentTerm)
+	go utils.RunEveryNTime(termCtx, 5*time.Second, func() {
+		leaderUp := nodeServer.HasLeaderSentHeartbeat()
+		logger.Log.Info("leader up response", "leaderUp", leaderUp)
+
 	})
 
-	server := grpc.NewServer()
-	pb.RegisterNodeServiceServer(server, &node.NodeServer{})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); server.Stop() }()
@@ -68,7 +75,7 @@ func main() {
 
 }
 
-// we should rework this honestly, just vote for a leader at the start or something.
+// // we should rework this honestly, just vote for a leader at the start or something.
 func runLeader(path string) error {
 	cfg, err := config.Load(path)
 	if err != nil {
