@@ -24,13 +24,17 @@ message NodeHeartbeatResponse {
     string response = 1;
 }
 
+
+// TOOD: slowly migrate this to the appendEntry model with a list of messages
 message ForwardCommandRequestV2 {
     uint64 term = 1;
     uint64 leader_id = 2;
-    repeated Message messages = 3;
-    int32 prev_message_index = 4;
-    int32 prev_message_term = 5;
-    int32 leader_commit = 6;
+    string command = 3;
+    repeated string args = 4;
+    // repeated Message messages = 3;
+    int32 prev_message_index = 5;
+    int32 prev_message_term = 6;
+    int32 leader_commit = 7;
 }
 
 message ForwardCommandResponseV2 {
@@ -47,7 +51,6 @@ message Message {
 }
 
 service NodeService {
-    rpc ForwardCommand(ForwardCommandRequest) returns (ForwardCommandResponseV2); // tmp use v2
-    rpc ForwardCommandV2(ForwardCommandRequestV2) returns (ForwardCommandResponseV2);
+    rpc ForwardCommand(ForwardCommandRequestV2) returns (ForwardCommandResponseV2);
     rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatResponse);
 }

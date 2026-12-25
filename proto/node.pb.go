@@ -238,14 +238,17 @@ func (x *NodeHeartbeatResponse) GetResponse() string {
 	return ""
 }
 
+// TOOD: slowly migrate this to the appendEntry model with a list of messages
 type ForwardCommandRequestV2 struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Term             uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
-	LeaderId         uint64                 `protobuf:"varint,2,opt,name=leader_id,json=leaderId,proto3" json:"leader_id,omitempty"`
-	Messages         []*Message             `protobuf:"bytes,3,rep,name=messages,proto3" json:"messages,omitempty"`
-	PrevMessageIndex int32                  `protobuf:"varint,4,opt,name=prev_message_index,json=prevMessageIndex,proto3" json:"prev_message_index,omitempty"`
-	PrevMessageTerm  int32                  `protobuf:"varint,5,opt,name=prev_message_term,json=prevMessageTerm,proto3" json:"prev_message_term,omitempty"`
-	LeaderCommit     int32                  `protobuf:"varint,6,opt,name=leader_commit,json=leaderCommit,proto3" json:"leader_commit,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Term     uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	LeaderId uint64                 `protobuf:"varint,2,opt,name=leader_id,json=leaderId,proto3" json:"leader_id,omitempty"`
+	Command  string                 `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
+	Args     []string               `protobuf:"bytes,4,rep,name=args,proto3" json:"args,omitempty"`
+	// repeated Message messages = 3;
+	PrevMessageIndex int32 `protobuf:"varint,5,opt,name=prev_message_index,json=prevMessageIndex,proto3" json:"prev_message_index,omitempty"`
+	PrevMessageTerm  int32 `protobuf:"varint,6,opt,name=prev_message_term,json=prevMessageTerm,proto3" json:"prev_message_term,omitempty"`
+	LeaderCommit     int32 `protobuf:"varint,7,opt,name=leader_commit,json=leaderCommit,proto3" json:"leader_commit,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -294,9 +297,16 @@ func (x *ForwardCommandRequestV2) GetLeaderId() uint64 {
 	return 0
 }
 
-func (x *ForwardCommandRequestV2) GetMessages() []*Message {
+func (x *ForwardCommandRequestV2) GetCommand() string {
 	if x != nil {
-		return x.Messages
+		return x.Command
+	}
+	return ""
+}
+
+func (x *ForwardCommandRequestV2) GetArgs() []string {
+	if x != nil {
+		return x.Args
 	}
 	return nil
 }
@@ -467,14 +477,15 @@ const file_proto_node_proto_rawDesc = "" +
 	"\x14NodeHeartbeatRequest\x12\x12\n" +
 	"\x04ping\x18\x01 \x01(\tR\x04ping\"3\n" +
 	"\x15NodeHeartbeatResponse\x12\x1a\n" +
-	"\bresponse\x18\x01 \x01(\tR\bresponse\"\xf4\x01\n" +
+	"\bresponse\x18\x01 \x01(\tR\bresponse\"\xf7\x01\n" +
 	"\x17ForwardCommandRequestV2\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x1b\n" +
-	"\tleader_id\x18\x02 \x01(\x04R\bleaderId\x12)\n" +
-	"\bmessages\x18\x03 \x03(\v2\r.Node.MessageR\bmessages\x12,\n" +
-	"\x12prev_message_index\x18\x04 \x01(\x05R\x10prevMessageIndex\x12*\n" +
-	"\x11prev_message_term\x18\x05 \x01(\x05R\x0fprevMessageTerm\x12#\n" +
-	"\rleader_commit\x18\x06 \x01(\x05R\fleaderCommit\"\x92\x01\n" +
+	"\tleader_id\x18\x02 \x01(\x04R\bleaderId\x12\x18\n" +
+	"\acommand\x18\x03 \x01(\tR\acommand\x12\x12\n" +
+	"\x04args\x18\x04 \x03(\tR\x04args\x12,\n" +
+	"\x12prev_message_index\x18\x05 \x01(\x05R\x10prevMessageIndex\x12*\n" +
+	"\x11prev_message_term\x18\x06 \x01(\x05R\x0fprevMessageTerm\x12#\n" +
+	"\rleader_commit\x18\a \x01(\x05R\fleaderCommit\"\x92\x01\n" +
 	"\x18ForwardCommandResponseV2\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x16\n" +
 	"\x06sucess\x18\x02 \x01(\bR\x06sucess\x12%\n" +
@@ -483,10 +494,9 @@ const file_proto_node_proto_rawDesc = "" +
 	"\aMessage\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12\x12\n" +
-	"\x04args\x18\x03 \x03(\tR\x04args2\xf5\x01\n" +
-	"\vNodeService\x12M\n" +
-	"\x0eForwardCommand\x12\x1b.Node.ForwardCommandRequest\x1a\x1e.Node.ForwardCommandResponseV2\x12Q\n" +
-	"\x10ForwardCommandV2\x12\x1d.Node.ForwardCommandRequestV2\x1a\x1e.Node.ForwardCommandResponseV2\x12D\n" +
+	"\x04args\x18\x03 \x03(\tR\x04args2\xa4\x01\n" +
+	"\vNodeService\x12O\n" +
+	"\x0eForwardCommand\x12\x1d.Node.ForwardCommandRequestV2\x1a\x1e.Node.ForwardCommandResponseV2\x12D\n" +
 	"\tHeartbeat\x12\x1a.Node.NodeHeartbeatRequest\x1a\x1b.Node.NodeHeartbeatResponseB\fZ\n" +
 	"zeno/protob\x06proto3"
 
@@ -513,18 +523,15 @@ var file_proto_node_proto_goTypes = []any{
 	(*Message)(nil),                  // 6: Node.Message
 }
 var file_proto_node_proto_depIdxs = []int32{
-	6, // 0: Node.ForwardCommandRequestV2.messages:type_name -> Node.Message
-	0, // 1: Node.NodeService.ForwardCommand:input_type -> Node.ForwardCommandRequest
-	4, // 2: Node.NodeService.ForwardCommandV2:input_type -> Node.ForwardCommandRequestV2
-	2, // 3: Node.NodeService.Heartbeat:input_type -> Node.NodeHeartbeatRequest
-	5, // 4: Node.NodeService.ForwardCommand:output_type -> Node.ForwardCommandResponseV2
-	5, // 5: Node.NodeService.ForwardCommandV2:output_type -> Node.ForwardCommandResponseV2
-	3, // 6: Node.NodeService.Heartbeat:output_type -> Node.NodeHeartbeatResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: Node.NodeService.ForwardCommand:input_type -> Node.ForwardCommandRequestV2
+	2, // 1: Node.NodeService.Heartbeat:input_type -> Node.NodeHeartbeatRequest
+	5, // 2: Node.NodeService.ForwardCommand:output_type -> Node.ForwardCommandResponseV2
+	3, // 3: Node.NodeService.Heartbeat:output_type -> Node.NodeHeartbeatResponse
+	2, // [2:4] is the sub-list for method output_type
+	0, // [0:2] is the sub-list for method input_type
+	0, // [0:0] is the sub-list for extension type_name
+	0, // [0:0] is the sub-list for extension extendee
+	0, // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_proto_node_proto_init() }

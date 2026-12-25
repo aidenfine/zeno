@@ -19,17 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	NodeService_ForwardCommand_FullMethodName   = "/Node.NodeService/ForwardCommand"
-	NodeService_ForwardCommandV2_FullMethodName = "/Node.NodeService/ForwardCommandV2"
-	NodeService_Heartbeat_FullMethodName        = "/Node.NodeService/Heartbeat"
+	NodeService_ForwardCommand_FullMethodName = "/Node.NodeService/ForwardCommand"
+	NodeService_Heartbeat_FullMethodName      = "/Node.NodeService/Heartbeat"
 )
 
 // NodeServiceClient is the client API for NodeService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type NodeServiceClient interface {
-	ForwardCommand(ctx context.Context, in *ForwardCommandRequest, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error)
-	ForwardCommandV2(ctx context.Context, in *ForwardCommandRequestV2, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error)
+	ForwardCommand(ctx context.Context, in *ForwardCommandRequestV2, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error)
 	Heartbeat(ctx context.Context, in *NodeHeartbeatRequest, opts ...grpc.CallOption) (*NodeHeartbeatResponse, error)
 }
 
@@ -41,20 +39,10 @@ func NewNodeServiceClient(cc grpc.ClientConnInterface) NodeServiceClient {
 	return &nodeServiceClient{cc}
 }
 
-func (c *nodeServiceClient) ForwardCommand(ctx context.Context, in *ForwardCommandRequest, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error) {
+func (c *nodeServiceClient) ForwardCommand(ctx context.Context, in *ForwardCommandRequestV2, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ForwardCommandResponseV2)
 	err := c.cc.Invoke(ctx, NodeService_ForwardCommand_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *nodeServiceClient) ForwardCommandV2(ctx context.Context, in *ForwardCommandRequestV2, opts ...grpc.CallOption) (*ForwardCommandResponseV2, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ForwardCommandResponseV2)
-	err := c.cc.Invoke(ctx, NodeService_ForwardCommandV2_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -75,8 +63,7 @@ func (c *nodeServiceClient) Heartbeat(ctx context.Context, in *NodeHeartbeatRequ
 // All implementations must embed UnimplementedNodeServiceServer
 // for forward compatibility.
 type NodeServiceServer interface {
-	ForwardCommand(context.Context, *ForwardCommandRequest) (*ForwardCommandResponseV2, error)
-	ForwardCommandV2(context.Context, *ForwardCommandRequestV2) (*ForwardCommandResponseV2, error)
+	ForwardCommand(context.Context, *ForwardCommandRequestV2) (*ForwardCommandResponseV2, error)
 	Heartbeat(context.Context, *NodeHeartbeatRequest) (*NodeHeartbeatResponse, error)
 	mustEmbedUnimplementedNodeServiceServer()
 }
@@ -88,11 +75,8 @@ type NodeServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedNodeServiceServer struct{}
 
-func (UnimplementedNodeServiceServer) ForwardCommand(context.Context, *ForwardCommandRequest) (*ForwardCommandResponseV2, error) {
+func (UnimplementedNodeServiceServer) ForwardCommand(context.Context, *ForwardCommandRequestV2) (*ForwardCommandResponseV2, error) {
 	return nil, status.Error(codes.Unimplemented, "method ForwardCommand not implemented")
-}
-func (UnimplementedNodeServiceServer) ForwardCommandV2(context.Context, *ForwardCommandRequestV2) (*ForwardCommandResponseV2, error) {
-	return nil, status.Error(codes.Unimplemented, "method ForwardCommandV2 not implemented")
 }
 func (UnimplementedNodeServiceServer) Heartbeat(context.Context, *NodeHeartbeatRequest) (*NodeHeartbeatResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Heartbeat not implemented")
@@ -119,7 +103,7 @@ func RegisterNodeServiceServer(s grpc.ServiceRegistrar, srv NodeServiceServer) {
 }
 
 func _NodeService_ForwardCommand_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ForwardCommandRequest)
+	in := new(ForwardCommandRequestV2)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -131,25 +115,7 @@ func _NodeService_ForwardCommand_Handler(srv interface{}, ctx context.Context, d
 		FullMethod: NodeService_ForwardCommand_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NodeServiceServer).ForwardCommand(ctx, req.(*ForwardCommandRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _NodeService_ForwardCommandV2_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ForwardCommandRequestV2)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(NodeServiceServer).ForwardCommandV2(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: NodeService_ForwardCommandV2_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NodeServiceServer).ForwardCommandV2(ctx, req.(*ForwardCommandRequestV2))
+		return srv.(NodeServiceServer).ForwardCommand(ctx, req.(*ForwardCommandRequestV2))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -182,10 +148,6 @@ var NodeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ForwardCommand",
 			Handler:    _NodeService_ForwardCommand_Handler,
-		},
-		{
-			MethodName: "ForwardCommandV2",
-			Handler:    _NodeService_ForwardCommandV2_Handler,
 		},
 		{
 			MethodName: "Heartbeat",
