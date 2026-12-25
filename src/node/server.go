@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"time"
 	pb "zeno/proto"
 	"zeno/src/handler"
 	"zeno/src/logger"
@@ -12,18 +13,17 @@ import (
 
 type NodeServer struct {
 	pb.UnimplementedNodeServiceServer
-}
-
-// State for each node, helps with electing a new leader. Knowing how long a node has been alive for.
-type NodeState struct {
-	CurrentTerm uint64 // time for which a node has been alive (in seconds) max would be 584.94 billion years
+	NodeState                 *NodeState    // NodeState struct
+	ExpectedHeartbeatInterval time.Duration // ExpectedHeartbeatInterval gives the expected heartbeat interval
 }
 
 func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
-	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping))
+	s.NodeState.lastHeartbeat = time.Now().Unix()
+	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping), "time", s.NodeState.lastHeartbeat)
 	return &pb.NodeHeartbeatResponse{
 		Response: "OK",
 	}, nil
+
 }
 
 func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequest) (*pb.ForwardCommandResponse, error) {
@@ -46,6 +46,9 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 	return &pb.ForwardCommandResponse{Success: true, Result: result, Type: res.Type}, nil
 }
 
-func NewNodeState() *NodeState {
-	return &NodeState{CurrentTerm: 0}
+func (s *NodeServer) HasLeaderSentHeartbeat() bool {
+	lastHeartbeat := time.Unix(s.NodeState.lastHeartbeat, 0)
+	deadline := lastHeartbeat.Add(s.ExpectedHeartbeatInterval + 250*time.Millisecond) // 250 ms grace period
+	logger.Log.Info("HasLeaderSentHeartbeat", "deadline", deadline, "lastHeartbeat", lastHeartbeat)
+	return time.Now().Before(deadline)
 }
