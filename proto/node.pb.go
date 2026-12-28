@@ -246,9 +246,9 @@ type ForwardCommandRequestV2 struct {
 	Command  string                 `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
 	Args     []string               `protobuf:"bytes,4,rep,name=args,proto3" json:"args,omitempty"`
 	// repeated Message messages = 3;
-	PrevMessageIndex int64 `protobuf:"varint,5,opt,name=prev_message_index,json=prevMessageIndex,proto3" json:"prev_message_index,omitempty"`
-	PrevMessageTerm  int64 `protobuf:"varint,6,opt,name=prev_message_term,json=prevMessageTerm,proto3" json:"prev_message_term,omitempty"`
-	LeaderCommit     int64 `protobuf:"varint,7,opt,name=leader_commit,json=leaderCommit,proto3" json:"leader_commit,omitempty"`
+	PrevMessageIndex uint64 `protobuf:"varint,5,opt,name=prev_message_index,json=prevMessageIndex,proto3" json:"prev_message_index,omitempty"`
+	PrevMessageTerm  uint64 `protobuf:"varint,6,opt,name=prev_message_term,json=prevMessageTerm,proto3" json:"prev_message_term,omitempty"`
+	LeaderCommit     uint64 `protobuf:"varint,7,opt,name=leader_commit,json=leaderCommit,proto3" json:"leader_commit,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -311,21 +311,21 @@ func (x *ForwardCommandRequestV2) GetArgs() []string {
 	return nil
 }
 
-func (x *ForwardCommandRequestV2) GetPrevMessageIndex() int64 {
+func (x *ForwardCommandRequestV2) GetPrevMessageIndex() uint64 {
 	if x != nil {
 		return x.PrevMessageIndex
 	}
 	return 0
 }
 
-func (x *ForwardCommandRequestV2) GetPrevMessageTerm() int64 {
+func (x *ForwardCommandRequestV2) GetPrevMessageTerm() uint64 {
 	if x != nil {
 		return x.PrevMessageTerm
 	}
 	return 0
 }
 
-func (x *ForwardCommandRequestV2) GetLeaderCommit() int64 {
+func (x *ForwardCommandRequestV2) GetLeaderCommit() uint64 {
 	if x != nil {
 		return x.LeaderCommit
 	}
@@ -336,8 +336,8 @@ type ForwardCommandResponseV2 struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
 	Sucess        bool                   `protobuf:"varint,2,opt,name=sucess,proto3" json:"sucess,omitempty"`
-	ConflictIndex int64                  `protobuf:"varint,3,opt,name=conflict_index,json=conflictIndex,proto3" json:"conflict_index,omitempty"`
-	ConflictTerm  int64                  `protobuf:"varint,4,opt,name=conflict_term,json=conflictTerm,proto3" json:"conflict_term,omitempty"`
+	ConflictIndex uint64                 `protobuf:"varint,3,opt,name=conflict_index,json=conflictIndex,proto3" json:"conflict_index,omitempty"`
+	ConflictTerm  uint64                 `protobuf:"varint,4,opt,name=conflict_term,json=conflictTerm,proto3" json:"conflict_term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -386,14 +386,14 @@ func (x *ForwardCommandResponseV2) GetSucess() bool {
 	return false
 }
 
-func (x *ForwardCommandResponseV2) GetConflictIndex() int64 {
+func (x *ForwardCommandResponseV2) GetConflictIndex() uint64 {
 	if x != nil {
 		return x.ConflictIndex
 	}
 	return 0
 }
 
-func (x *ForwardCommandResponseV2) GetConflictTerm() int64 {
+func (x *ForwardCommandResponseV2) GetConflictTerm() uint64 {
 	if x != nil {
 		return x.ConflictTerm
 	}
@@ -483,14 +483,14 @@ const file_proto_node_proto_rawDesc = "" +
 	"\tleader_id\x18\x02 \x01(\x04R\bleaderId\x12\x18\n" +
 	"\acommand\x18\x03 \x01(\tR\acommand\x12\x12\n" +
 	"\x04args\x18\x04 \x03(\tR\x04args\x12,\n" +
-	"\x12prev_message_index\x18\x05 \x01(\x03R\x10prevMessageIndex\x12*\n" +
-	"\x11prev_message_term\x18\x06 \x01(\x03R\x0fprevMessageTerm\x12#\n" +
-	"\rleader_commit\x18\a \x01(\x03R\fleaderCommit\"\x92\x01\n" +
+	"\x12prev_message_index\x18\x05 \x01(\x04R\x10prevMessageIndex\x12*\n" +
+	"\x11prev_message_term\x18\x06 \x01(\x04R\x0fprevMessageTerm\x12#\n" +
+	"\rleader_commit\x18\a \x01(\x04R\fleaderCommit\"\x92\x01\n" +
 	"\x18ForwardCommandResponseV2\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x16\n" +
 	"\x06sucess\x18\x02 \x01(\bR\x06sucess\x12%\n" +
-	"\x0econflict_index\x18\x03 \x01(\x03R\rconflictIndex\x12#\n" +
-	"\rconflict_term\x18\x04 \x01(\x03R\fconflictTerm\"K\n" +
+	"\x0econflict_index\x18\x03 \x01(\x04R\rconflictIndex\x12#\n" +
+	"\rconflict_term\x18\x04 \x01(\x04R\fconflictTerm\"K\n" +
 	"\aMessage\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12\x12\n" +

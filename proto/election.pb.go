@@ -25,8 +25,8 @@ type RequestVote struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Term          string                 `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
 	NodeId        string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	LastLogIndex  int32                  `protobuf:"varint,3,opt,name=last_log_index,json=lastLogIndex,proto3" json:"last_log_index,omitempty"`
-	LastLogTerm   int64                  `protobuf:"varint,4,opt,name=last_log_term,json=lastLogTerm,proto3" json:"last_log_term,omitempty"`
+	LastLogIndex  uint32                 `protobuf:"varint,3,opt,name=last_log_index,json=lastLogIndex,proto3" json:"last_log_index,omitempty"`
+	LastLogTerm   uint64                 `protobuf:"varint,4,opt,name=last_log_term,json=lastLogTerm,proto3" json:"last_log_term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -75,14 +75,14 @@ func (x *RequestVote) GetNodeId() string {
 	return ""
 }
 
-func (x *RequestVote) GetLastLogIndex() int32 {
+func (x *RequestVote) GetLastLogIndex() uint32 {
 	if x != nil {
 		return x.LastLogIndex
 	}
 	return 0
 }
 
-func (x *RequestVote) GetLastLogTerm() int64 {
+func (x *RequestVote) GetLastLogTerm() uint64 {
 	if x != nil {
 		return x.LastLogTerm
 	}
@@ -141,8 +141,8 @@ const file_proto_election_proto_rawDesc = "" +
 	"\vRequestVote\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\tR\x04term\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12$\n" +
-	"\x0elast_log_index\x18\x03 \x01(\x05R\flastLogIndex\x12\"\n" +
-	"\rlast_log_term\x18\x04 \x01(\x03R\vlastLogTerm\"1\n" +
+	"\x0elast_log_index\x18\x03 \x01(\rR\flastLogIndex\x12\"\n" +
+	"\rlast_log_term\x18\x04 \x01(\x04R\vlastLogTerm\"1\n" +
 	"\x13RequestVoteResponse\x12\x1a\n" +
 	"\bresponse\x18\x01 \x01(\tR\bresponse2W\n" +
 	"\x0fElectionService\x12D\n" +
