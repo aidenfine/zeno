@@ -13,14 +13,13 @@ import (
 
 type NodeServer struct {
 	pb.UnimplementedNodeServiceServer
-	NodeState                 *NodeState    // NodeState struct
-	ExpectedHeartbeatInterval time.Duration // ExpectedHeartbeatInterval gives the expected heartbeat interval
+	NodeState *NodeState // NodeState struct
+	Nodes     []string
 }
 
-// TODO: fix race condition here. (low prio most likely wont happen)
 func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
-	s.NodeState.lastHeartbeat = time.Now().Unix()
-	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping), "time", s.NodeState.lastHeartbeat)
+	s.NodeState.renewHeartbeat()
+	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping))
 	return &pb.NodeHeartbeatResponse{
 		Response: "OK",
 	}, nil
@@ -60,10 +59,7 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 }
 
 func (s *NodeServer) HasLeaderSentHeartbeat() bool {
-	lastHeartbeat := time.Unix(s.NodeState.lastHeartbeat, 0)
-	deadline := lastHeartbeat.Add(s.ExpectedHeartbeatInterval + 250*time.Millisecond) // 250 ms grace period
-	logger.Log.Info("HasLeaderSentHeartbeat", "deadline", deadline, "lastHeartbeat", lastHeartbeat)
-	return time.Now().Before(deadline)
+	return s.NodeState.heartbeatValidAt(time.Now())
 }
 
 func (s *NodeServer) RequestVote() error {
