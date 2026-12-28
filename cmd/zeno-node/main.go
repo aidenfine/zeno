@@ -22,29 +22,43 @@ import (
 )
 
 func main() {
-	configPath := flag.String("config", "", "serve client requests as leader with this cluster configuration")
-	listen := flag.String("listen", ":6380", "internal node RPC listen address")
 	hostname, err := os.Hostname()
 	if err != nil || hostname == "" {
 		hostname = "zeno-node"
 	}
+
+	configPath := flag.String("config", "", "serve client requests as leader with this cluster configuration")
+	peerConfig := flag.String("peer-config", "", "cluster configuration for a storage node")
+	listen := flag.String("listen", ":6380", "internal node RPC listen address")
 	name := flag.String("name", hostname, "node name used as the log service name (defaults to hostname)")
+
 	flag.Parse()
 	logger.Init(*name)
 	defer logger.Log.Close()
 
-	nodeState := node.NewNodeState()
-	nodeServer := &node.NodeServer{
-		NodeState:                 nodeState,
-		ExpectedHeartbeatInterval: time.Second * 5, // hardcoded but whatever
+	path := *configPath
+	if path == "" {
+		path = *peerConfig
 	}
-
-	if *configPath != "" {
-		if err := runLeader(*configPath); err != nil {
-			logger.Log.Error("leader failed", flog.String("error", err.Error()))
+	interval := config.Default().Heartbeat.Interval.Duration
+	var nodes []string
+	if path != "" {
+		cfg, err := config.Load(path)
+		if err != nil {
+			logger.Log.Error("failed to load config", flog.String("error", err.Error()))
 			os.Exit(1)
 		}
-		return
+		if *configPath != "" {
+			if err := runLeader(cfg); err != nil {
+				logger.Log.Error("leader failed", flog.String("error", err.Error()))
+				os.Exit(1)
+			}
+			return
+		}
+		interval = cfg.Heartbeat.Interval.Duration
+		for _, n := range cfg.Cluster.Nodes {
+			nodes = append(nodes, n.IP)
+		}
 	}
 	l, err := net.Listen("tcp", *listen)
 	if err != nil {
@@ -52,15 +66,19 @@ func main() {
 		os.Exit(1)
 	}
 
+	nodeServer := &node.NodeServer{NodeState: node.NewNodeState(interval), Nodes: nodes}
 	server := grpc.NewServer()
 	pb.RegisterNodeServiceServer(server, nodeServer)
 
 	// run to check if if leader has sent heartbeat
 	termCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go utils.RunEveryNTime(termCtx, 5*time.Second, func() {
+	go utils.RunEveryNTime(termCtx, interval, func() {
 		leaderUp := nodeServer.HasLeaderSentHeartbeat()
 		logger.Log.Info("leader up response", "leaderUp", leaderUp)
+		if !leaderUp {
+			nodeServer.RequestVote()
+		}
 
 	})
 
@@ -76,11 +94,7 @@ func main() {
 }
 
 // // we should rework this honestly, just vote for a leader at the start or something.
-func runLeader(path string) error {
-	cfg, err := config.Load(path)
-	if err != nil {
-		return err
-	}
+func runLeader(cfg *config.Config) error {
 	cluster, err := replication.New(cfg.Cluster, cfg.RPC)
 	if err != nil {
 		return err

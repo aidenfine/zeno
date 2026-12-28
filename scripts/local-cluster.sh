@@ -19,10 +19,10 @@ awk -v count="$count" 'BEGIN {
         if (i == 1) {
             print "    command: [--config, /app/zeno.yaml]"
             print "    ports: [\"127.0.0.1:6379:6379\"]"
-            print "    configs:"
-            print "      - source: cluster"
-            print "        target: /app/zeno.yaml"
-        }
+        } else print "    command: [--peer-config, /app/zeno.yaml]"
+        print "    configs:"
+        print "      - source: cluster"
+        print "        target: /app/zeno.yaml"
     }
     print "configs:"
     print "  cluster:"
