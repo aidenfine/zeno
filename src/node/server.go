@@ -34,8 +34,8 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 		return &pb.ForwardCommandResponseV2{
 				Term:          s.NodeState.currentTerm,
 				Sucess:        false,
-				ConflictIndex: -1,
-				ConflictTerm:  -1,
+				ConflictIndex: 0,
+				ConflictTerm:  0,
 			},
 			nil
 	}
@@ -54,8 +54,8 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 	return &pb.ForwardCommandResponseV2{
 		Term:          s.NodeState.currentTerm,
 		Sucess:        true,
-		ConflictIndex: -1,
-		ConflictTerm:  -1,
+		ConflictIndex: 0,
+		ConflictTerm:  0,
 	}, nil
 }
 
@@ -64,4 +64,9 @@ func (s *NodeServer) HasLeaderSentHeartbeat() bool {
 	deadline := lastHeartbeat.Add(s.ExpectedHeartbeatInterval + 250*time.Millisecond) // 250 ms grace period
 	logger.Log.Info("HasLeaderSentHeartbeat", "deadline", deadline, "lastHeartbeat", lastHeartbeat)
 	return time.Now().Before(deadline)
+}
+
+func (s *NodeServer) RequestVote() error {
+	logger.Log.Info("Node Requesting vote")
+	return nil
 }
