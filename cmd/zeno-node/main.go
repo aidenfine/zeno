@@ -40,16 +40,24 @@ func main() {
 	if path == "" {
 		path = *peerConfig
 	}
+
 	interval := config.Default().Heartbeat.Interval.Duration
 	var nodes []string
+	var cluster *replication.Cluster
 	if path != "" {
 		cfg, err := config.Load(path)
 		if err != nil {
 			logger.Log.Error("failed to load config", flog.String("error", err.Error()))
 			os.Exit(1)
 		}
+		cluster, err = replication.New(cfg.Cluster, cfg.RPC)
+		if err != nil {
+			logger.Log.Error("failed to create cluster", flog.String("error", err.Error()))
+			os.Exit(1)
+		}
+		defer cluster.Close()
 		if *configPath != "" {
-			if err := runLeader(cfg); err != nil {
+			if err := runLeader(cfg, cluster); err != nil {
 				logger.Log.Error("leader failed", flog.String("error", err.Error()))
 				os.Exit(1)
 			}
@@ -66,9 +74,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	nodeServer := &node.NodeServer{NodeState: node.NewNodeState(interval), Nodes: nodes}
+	nodeServer := &node.NodeServer{NodeState: node.NewNodeState(interval), Nodes: nodes, ElectionTimeout: (time.Second * 2)}
 	server := grpc.NewServer()
+
+	// TODO: seperating client and election server is kinda ugly we should fix this later.
 	pb.RegisterNodeServiceServer(server, nodeServer)
+	pb.RegisterElectionServiceServer(server, nodeServer)
 
 	// run to check if if leader has sent heartbeat
 	termCtx, cancel := context.WithCancel(context.Background())
@@ -76,8 +87,12 @@ func main() {
 	go utils.RunEveryNTime(termCtx, interval, func() {
 		leaderUp := nodeServer.HasLeaderSentHeartbeat()
 		logger.Log.Info("leader up response", "leaderUp", leaderUp)
+		// only request vote once? so we dont loop voiting process?
 		if !leaderUp {
-			nodeServer.RequestVote()
+			_, err := nodeServer.RequestVote()
+			if err != nil {
+				logger.Log.Error("failed to request vote", "err", err)
+			}
 		}
 
 	})
@@ -94,12 +109,7 @@ func main() {
 }
 
 // // we should rework this honestly, just vote for a leader at the start or something.
-func runLeader(cfg *config.Config) error {
-	cluster, err := replication.New(cfg.Cluster, cfg.RPC)
-	if err != nil {
-		return err
-	}
-	defer cluster.Close()
+func runLeader(cfg *config.Config, cluster *replication.Cluster) error {
 	l, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.Server.RESPPort)))
 	if err != nil {
 		return err
