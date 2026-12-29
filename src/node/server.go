@@ -13,8 +13,12 @@ import (
 
 type NodeServer struct {
 	pb.UnimplementedNodeServiceServer
-	NodeState *NodeState // NodeState struct
-	Nodes     []string
+	pb.UnimplementedElectionServiceServer
+	NodeState         *NodeState // NodeState struct
+	Nodes             []string
+	electionDeadline  time.Time // time til election will be timed out
+	ElectionTimeout   time.Duration
+	electionRequested bool
 }
 
 func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
@@ -62,7 +66,27 @@ func (s *NodeServer) HasLeaderSentHeartbeat() bool {
 	return s.NodeState.heartbeatValidAt(time.Now())
 }
 
-func (s *NodeServer) RequestVote() error {
-	logger.Log.Info("Node Requesting vote")
-	return nil
+// messages to all nodes must be sent at the exact same time.
+func (s *NodeServer) RequestVote() (*pb.RequestVote, error) {
+	now := time.Now()
+	if s.electionRequested && now.Before(s.electionDeadline) {
+		logger.Log.Info("election has been requested already still waiting", "deadline", s.electionDeadline, "current time", time.Now())
+		return &pb.RequestVote{}, nil
+	}
+
+	if !s.electionRequested {
+		deadline := now.Add(s.ElectionTimeout)
+		s.electionDeadline = deadline
+		s.electionRequested = true
+		s.NodeState.currentTerm++ // increment node term
+	}
+
+	logger.Log.Info("node state after requesting vote", "deadline", s.electionDeadline, "electionRequested", s.electionRequested, "node state current term", s.NodeState.currentTerm)
+
+	return &pb.RequestVote{
+		Term:         s.NodeState.currentTerm,
+		NodeId:       2,
+		LastLogIndex: 0,
+		LastLogTerm:  s.NodeState.currentTerm - 1,
+	}, nil
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	pb "zeno/proto"
 	"zeno/src/config"
 	"zeno/src/handler"
 	"zeno/src/logger"
@@ -186,4 +187,28 @@ func (n *Cluster) SendCommand(command string, args []resp.Value) resp.Value {
 	}
 
 	return result
+}
+
+func (n *Cluster) SendRequestVote(request *pb.RequestVote) ([]string, error) {
+	var (
+		mu          sync.Mutex
+		wg          sync.WaitGroup
+		failedNodes = []string{}
+	)
+	for _, node := range n.nodes {
+		wg.Add(1)
+		go func(node string) {
+			defer wg.Done()
+			resp, err := n.peer(node).requestElection(request)
+			logger.Log.Info("request election response", "resp", resp)
+			if err != nil || resp.Response != "OK" {
+				mu.Lock()
+				failedNodes = append(failedNodes, node)
+				mu.Unlock()
+			}
+		}(node)
+	}
+
+	wg.Wait()
+	return failedNodes, nil
 }

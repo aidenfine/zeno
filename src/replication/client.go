@@ -17,11 +17,13 @@ import (
 // peerClient handles outbound gRPC calls to a single peer node.
 // It knows *how* to talk to a peer, not *whether* we should — that
 // policy lives in the cluster layer (see cluster.go).
+// TODO: seperating client and election server is kinda ugly we should fix this later.
 type peerClient struct {
-	addr    string
-	timeout time.Duration
-	conn    *grpc.ClientConn
-	client  pb.NodeServiceClient
+	addr     string
+	timeout  time.Duration
+	conn     *grpc.ClientConn
+	client   pb.NodeServiceClient
+	election pb.ElectionServiceClient
 }
 
 func newPeerClient(addr string, port int, timeout time.Duration) (*peerClient, error) {
@@ -62,6 +64,18 @@ func (p *peerClient) forwardCommand(command string, args []resp.Value) (*pb.Forw
 	logger.Log.Info("response from forward command", "repsonse", resp)
 	if err != nil {
 		logger.Log.Error("failed to send message to node", flog.String("error", err.Error()))
+		return nil, err
+	}
+	return resp, nil
+}
+
+func (p *peerClient) requestElection(request *pb.RequestVote) (*pb.RequestVoteResponse, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), p.timeout)
+	defer cancel()
+
+	resp, err := p.election.ElectionVote(ctx, request)
+	if err != nil {
+		logger.Log.Error("failed to send election request")
 		return nil, err
 	}
 	return resp, nil
