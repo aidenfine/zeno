@@ -35,7 +35,7 @@ func main() {
 	if err != nil {
 		logger.Log.Error("node failed", "error", err.Error())
 	}
-	logger.Log.Close()
+	err = logger.Log.Close()
 	if err != nil {
 		os.Exit(1)
 	}

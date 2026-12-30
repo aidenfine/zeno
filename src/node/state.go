@@ -7,8 +7,6 @@ import (
 	"math/rand"
 	"sync"
 	"time"
-
-	"zeno/src/utils"
 )
 
 type electionRole uint8
@@ -22,20 +20,20 @@ const (
 // State for each node, helps with electing a new leader.
 // TODO: not all node can be a candiate for a electon. A node becomes a canidate only if it hasnt recived connection?
 type NodeState struct {
-	changed           chan struct{}
-	electionMu        sync.Mutex
-	id                uint64
-	role              electionRole
-	votedFor          uint64 // zero means no vote in the current term
-	currentTerm       uint64 // CurrentTerm is what term the node is on.
-	leaderId          uint64
-	commands          []utils.Message
-	prevCommandIndex  int
-	prevCommandTerm   uint64
+	changed     chan struct{}
+	electionMu  sync.Mutex
+	id          uint64
+	role        electionRole
+	votedFor    uint64 // zero means no vote in the current term
+	currentTerm uint64 // CurrentTerm is what term the node is on.
+	leaderId    uint64
+	// commands          []utils.Message
+	// prevCommandIndex  int
+	// prevCommandTerm   uint64
 	heartbeatMu       sync.Mutex
 	heartbeatTimeout  time.Duration
 	heartbeatDeadline time.Time
-	leaderCommitIndex int // what index has been received by majority
+	// leaderCommitIndex int // what index has been received by majority
 }
 
 func NewNodeState(interval time.Duration) *NodeState {

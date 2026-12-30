@@ -42,10 +42,7 @@ func (q *Queue[T]) Dequeue() (T, bool) {
 }
 
 func (q *Queue[T]) IsEmpty() bool {
-	if len(q.items) == 0 {
-		return true
-	}
-	return false
+	return len(q.items) == 0
 }
 
 func (q *Queue[T]) QueueLength() int {
