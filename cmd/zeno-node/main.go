@@ -92,8 +92,9 @@ func main() {
 			request, err := nodeServer.RequestVote()
 			if err != nil {
 				logger.Log.Error("failed to request vote", "err", err)
-				cluster.SendRequestVote(request)
 			}
+			cluster.SendRequestVote(request)
+
 		}
 
 	})

@@ -64,8 +64,12 @@ func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 	return n, nil
 }
 
-func (n *Cluster) peer(addr string) *peerClient {
-	return n.peers[addr]
+func (n *Cluster) peer(addr string) (*peerClient, error) {
+	p := n.peers[addr]
+	if p == nil {
+		return nil, errors.New("peer unavaliable")
+	}
+	return p, nil
 }
 
 // Close releases the long-lived gRPC channels. Call after stopping request handling.
@@ -120,8 +124,16 @@ func (n *Cluster) RestartNode(node string, queuedMessages *utils.Queue[utils.Mes
 	logger.Log.Info("Starting restart node process", flog.Int("queue_len", queuedMessages.QueueLength()))
 	for !queuedMessages.IsEmpty() {
 		item, _ := queuedMessages.Dequeue()
+		nodePeer, err := n.peer(node)
+		if err != nil {
+			if err.Error() == "peer unavailable" {
+				logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+			}
+			return err
 
-		res, err := n.peer(node).forwardCommand(item.Command, item.Args)
+		}
+
+		res, err := nodePeer.forwardCommand(item.Command, item.Args)
 		if err != nil {
 			logger.Log.Error("failed to get response", flog.String("error", err.Error()))
 			return err
@@ -146,7 +158,14 @@ func (n *Cluster) SendHeartbeat() ([]string, error) {
 		wg.Add(1)
 		go func(node string) {
 			defer wg.Done()
-			resp, err := n.peer(node).heartbeat()
+			nodePeer, err := n.peer(node)
+			if err != nil {
+				if err.Error() == "peer unavailable" {
+					logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+				}
+				return // exit node is down or doesnt exist anymore
+			}
+			resp, err := nodePeer.heartbeat()
 			logger.Log.Info("heartbeat resp", flog.Any("resp", resp))
 			if err != nil || resp.Response != "OK" {
 				mu.Lock()
@@ -180,7 +199,14 @@ func (n *Cluster) SendCommand(command string, args []resp.Value) resp.Value {
 		}
 
 		go func(node string) {
-			if _, err := n.peer(node).forwardCommand(command, args); err != nil {
+			nodePeer, err := n.peer(node)
+			if err != nil {
+				if err.Error() == "peer unavailable" {
+					logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+				}
+				return // exit node is down or doesnt exist anymore
+			}
+			if _, err := nodePeer.forwardCommand(command, args); err != nil {
 				logger.Log.Error("replication failed", flog.String("node", node), flog.String("error", err.Error()))
 			}
 		}(node)
@@ -199,7 +225,15 @@ func (n *Cluster) SendRequestVote(request *pb.RequestVote) ([]string, error) {
 		wg.Add(1)
 		go func(node string) {
 			defer wg.Done()
-			resp, err := n.peer(node).requestElection(request)
+			nodePeer, err := n.peer(node)
+			logger.Log.Info("nodePeer state", "node", node, "nodePeer", nodePeer)
+			if err != nil {
+				if err.Error() == "peer unavailable" {
+					logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+				}
+				return // exit node is down or doesnt exist anymore
+			}
+			resp, err := nodePeer.requestElection(request)
 			logger.Log.Info("request election response", "resp", resp)
 			if err != nil || resp.Response != "OK" {
 				mu.Lock()

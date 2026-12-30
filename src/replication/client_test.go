@@ -50,13 +50,17 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			nodePeer, err := cluster.peer(addr)
+			if err != nil {
+				t.Errorf("Failed:%v", err)
+			}
 			if i%2 == 0 {
-				result, err := cluster.peer(addr).forwardCommand("PING", []resp.Value{})
+				result, err := nodePeer.forwardCommand("PING", []resp.Value{})
 				if err != nil || result.Sucess != true {
 					t.Errorf("PING: %v, %v", result, err)
 				}
 			} else {
-				result, err := cluster.peer(addr).heartbeat()
+				result, err := nodePeer.heartbeat()
 				if err != nil || result.Response != "OK" {
 					t.Errorf("heartbeat: %v, %v", result, err)
 				}
@@ -67,7 +71,11 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 	if got := counted.accepted.Load(); got != 1 {
 		t.Fatalf("opened %d TCP connections for concurrent RPCs; want 1", got)
 	}
-	if cluster.peer(addr).timeout != 2*time.Second {
+	nodePeer, err := cluster.peer(addr)
+	if err != nil {
+		t.Errorf("Failed:%v", err)
+	}
+	if nodePeer.timeout != 2*time.Second {
 		t.Fatal("configured timeout lost")
 	}
 }

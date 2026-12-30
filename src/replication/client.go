@@ -80,6 +80,7 @@ func (p *peerClient) requestElection(request *pb.RequestVote) (*pb.RequestVoteRe
 	defer cancel()
 
 	resp, err := p.election.ElectionVote(ctx, request)
+	logger.Log.Info("send election request", "request", request)
 	if err != nil {
 		logger.Log.Error("failed to send election request")
 		return nil, err
