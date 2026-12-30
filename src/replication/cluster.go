@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	pb "zeno/proto"
 	"zeno/src/config"
 	"zeno/src/handler"
 	"zeno/src/logger"
@@ -22,8 +23,7 @@ const (
 )
 
 type Cluster struct {
-	currentLeader string
-	nodes         []string // list of node ips (excludes the leader)
+	nodes         []string // list of node ips (excludes this node)
 	ipToContainer map[string]string
 	nodeState     map[string]int // ip: node state (0 - no read or write, 1 - read, 2 - write, 3 - read and write (normal state), 4 - node is down)
 	desiredState  map[string]int
@@ -31,9 +31,14 @@ type Cluster struct {
 	mu            sync.Mutex
 }
 
-func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
+type VoteResult struct {
+	Response *pb.RequestVoteResponse
+	Err      error
+}
+
+func New(cfg config.ClusterConfig, rpc config.RPCConfig, self string) (*Cluster, error) {
 	n := &Cluster{
-		currentLeader: cfg.Leader,
+
 		ipToContainer: make(map[string]string),
 		nodeState:     make(map[string]int),
 		desiredState:  make(map[string]int),
@@ -46,7 +51,7 @@ func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 			n.Close()
 			return nil, fmt.Errorf("invalid state %q for node %s", node.State, node.IP)
 		}
-		if node.IP == cfg.Leader {
+		if node.IP == self {
 			continue
 		}
 		peer, err := newPeerClient(node.IP, rpc.DialPort, rpc.Timeout.Duration)
@@ -63,8 +68,12 @@ func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 	return n, nil
 }
 
-func (n *Cluster) peer(addr string) *peerClient {
-	return n.peers[addr]
+func (n *Cluster) peer(addr string) (*peerClient, error) {
+	p := n.peers[addr]
+	if p == nil {
+		return nil, errors.New("peer unavaliable")
+	}
+	return p, nil
 }
 
 // Close releases the long-lived gRPC channels. Call after stopping request handling.
@@ -119,8 +128,16 @@ func (n *Cluster) RestartNode(node string, queuedMessages *utils.Queue[utils.Mes
 	logger.Log.Info("Starting restart node process", flog.Int("queue_len", queuedMessages.QueueLength()))
 	for !queuedMessages.IsEmpty() {
 		item, _ := queuedMessages.Dequeue()
+		nodePeer, err := n.peer(node)
+		if err != nil {
+			if err.Error() == "peer unavailable" {
+				logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+			}
+			return err
 
-		res, err := n.peer(node).forwardCommand(item.Command, item.Args)
+		}
+
+		res, err := nodePeer.forwardCommand(item.Command, item.Args)
 		if err != nil {
 			logger.Log.Error("failed to get response", flog.String("error", err.Error()))
 			return err
@@ -145,7 +162,14 @@ func (n *Cluster) SendHeartbeat() ([]string, error) {
 		wg.Add(1)
 		go func(node string) {
 			defer wg.Done()
-			resp, err := n.peer(node).heartbeat()
+			nodePeer, err := n.peer(node)
+			if err != nil {
+				if err.Error() == "peer unavailable" {
+					logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+				}
+				return // exit node is down or doesnt exist anymore
+			}
+			resp, err := nodePeer.heartbeat()
 			logger.Log.Info("heartbeat resp", flog.Any("resp", resp))
 			if err != nil || resp.Response != "OK" {
 				mu.Lock()
@@ -179,11 +203,48 @@ func (n *Cluster) SendCommand(command string, args []resp.Value) resp.Value {
 		}
 
 		go func(node string) {
-			if _, err := n.peer(node).forwardCommand(command, args); err != nil {
+			nodePeer, err := n.peer(node)
+			if err != nil {
+				if err.Error() == "peer unavailable" {
+					logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+				}
+				return // exit node is down or doesnt exist anymore
+			}
+			if _, err := nodePeer.forwardCommand(command, args); err != nil {
 				logger.Log.Error("replication failed", flog.String("node", node), flog.String("error", err.Error()))
 			}
 		}(node)
 	}
 
 	return result
+}
+
+func (n *Cluster) SendRequestVote(request *pb.RequestVote) (map[string]VoteResult, error) {
+	var (
+		mu      sync.Mutex
+		wg      sync.WaitGroup
+		results = make(map[string]VoteResult)
+	)
+	for _, node := range n.nodes {
+		wg.Add(1)
+		go func(node string) {
+			defer wg.Done()
+			nodePeer, err := n.peer(node)
+			logger.Log.Info("nodePeer state", "node", node, "nodePeer", nodePeer)
+			if err != nil {
+				if err.Error() == "peer unavailable" {
+					logger.Log.Info("peer returned nil", "peer", nodePeer, "node", node)
+				}
+				return // exit node is down or doesnt exist anymore
+			}
+			resp, err := nodePeer.requestElection(request)
+			logger.Log.Info("request election response", "resp", resp)
+			mu.Lock()
+			results[node] = VoteResult{Response: resp, Err: err}
+			mu.Unlock()
+		}(node)
+	}
+
+	wg.Wait()
+	return results, nil
 }

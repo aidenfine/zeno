@@ -23,8 +23,10 @@ const (
 
 type RequestVote struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Term          string                 `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
-	NodeId        string                 `protobuf:"bytes,2,opt,name=nodeId,proto3" json:"nodeId,omitempty"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	NodeId        uint64                 `protobuf:"varint,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	LastLogIndex  uint32                 `protobuf:"varint,3,opt,name=last_log_index,json=lastLogIndex,proto3" json:"last_log_index,omitempty"`
+	LastLogTerm   uint64                 `protobuf:"varint,4,opt,name=last_log_term,json=lastLogTerm,proto3" json:"last_log_term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -59,23 +61,38 @@ func (*RequestVote) Descriptor() ([]byte, []int) {
 	return file_proto_election_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *RequestVote) GetTerm() string {
+func (x *RequestVote) GetTerm() uint64 {
 	if x != nil {
 		return x.Term
 	}
-	return ""
+	return 0
 }
 
-func (x *RequestVote) GetNodeId() string {
+func (x *RequestVote) GetNodeId() uint64 {
 	if x != nil {
 		return x.NodeId
 	}
-	return ""
+	return 0
+}
+
+func (x *RequestVote) GetLastLogIndex() uint32 {
+	if x != nil {
+		return x.LastLogIndex
+	}
+	return 0
+}
+
+func (x *RequestVote) GetLastLogTerm() uint64 {
+	if x != nil {
+		return x.LastLogTerm
+	}
+	return 0
 }
 
 type RequestVoteResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Response      string                 `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	VoteGranted   bool                   `protobuf:"varint,2,opt,name=vote_granted,json=voteGranted,proto3" json:"vote_granted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -110,25 +127,35 @@ func (*RequestVoteResponse) Descriptor() ([]byte, []int) {
 	return file_proto_election_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *RequestVoteResponse) GetResponse() string {
+func (x *RequestVoteResponse) GetTerm() uint64 {
 	if x != nil {
-		return x.Response
+		return x.Term
 	}
-	return ""
+	return 0
+}
+
+func (x *RequestVoteResponse) GetVoteGranted() bool {
+	if x != nil {
+		return x.VoteGranted
+	}
+	return false
 }
 
 var File_proto_election_proto protoreflect.FileDescriptor
 
 const file_proto_election_proto_rawDesc = "" +
 	"\n" +
-	"\x14proto/election.proto\x12\bElection\"9\n" +
+	"\x14proto/election.proto\x12\bElection\"\x84\x01\n" +
 	"\vRequestVote\x12\x12\n" +
-	"\x04term\x18\x01 \x01(\tR\x04term\x12\x16\n" +
-	"\x06nodeId\x18\x02 \x01(\tR\x06nodeId\"1\n" +
-	"\x13RequestVoteResponse\x12\x1a\n" +
-	"\bresponse\x18\x01 \x01(\tR\bresponse2W\n" +
-	"\x0fElectionService\x12D\n" +
-	"\fElectionVote\x12\x15.Election.RequestVote\x1a\x1d.Election.RequestVoteResponseB\fZ\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\x04R\x06nodeId\x12$\n" +
+	"\x0elast_log_index\x18\x03 \x01(\rR\flastLogIndex\x12\"\n" +
+	"\rlast_log_term\x18\x04 \x01(\x04R\vlastLogTerm\"L\n" +
+	"\x13RequestVoteResponse\x12\x12\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x12!\n" +
+	"\fvote_granted\x18\x02 \x01(\bR\vvoteGranted2Z\n" +
+	"\x0fElectionService\x12G\n" +
+	"\x0fElectionRequest\x12\x15.Election.RequestVote\x1a\x1d.Election.RequestVoteResponseB\fZ\n" +
 	"zeno/protob\x06proto3"
 
 var (
@@ -149,8 +176,8 @@ var file_proto_election_proto_goTypes = []any{
 	(*RequestVoteResponse)(nil), // 1: Election.RequestVoteResponse
 }
 var file_proto_election_proto_depIdxs = []int32{
-	0, // 0: Election.ElectionService.ElectionVote:input_type -> Election.RequestVote
-	1, // 1: Election.ElectionService.ElectionVote:output_type -> Election.RequestVoteResponse
+	0, // 0: Election.ElectionService.ElectionRequest:input_type -> Election.RequestVote
+	1, // 1: Election.ElectionService.ElectionRequest:output_type -> Election.RequestVoteResponse
 	1, // [1:2] is the sub-list for method output_type
 	0, // [0:1] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name

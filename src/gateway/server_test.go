@@ -16,7 +16,7 @@ import (
 func TestLeaderServesWithoutRPC(t *testing.T) {
 	cfg := config.Default()
 	addr := "leader"
-	cluster, err := replication.New(config.ClusterConfig{Leader: addr, Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC)
+	cluster, err := replication.New(config.ClusterConfig{Leader: addr, Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC, addr)
 	if err != nil {
 		t.Fatal(err)
 	}

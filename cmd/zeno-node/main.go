@@ -3,118 +3,40 @@ package main
 import (
 	"context"
 	"flag"
-	"net"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
-	"time"
-	pb "zeno/proto"
 	"zeno/src/config"
-	"zeno/src/gateway"
 	"zeno/src/logger"
 	"zeno/src/node"
-	"zeno/src/replication"
-	"zeno/src/utils"
-
-	"github.com/aidenfine/flog"
-	"google.golang.org/grpc"
 )
 
 func main() {
-	configPath := flag.String("config", "", "serve client requests as leader with this cluster configuration")
+	hostname, _ := os.Hostname()
+	path := flag.String("config", "", "cluster configuration")
+	peer := flag.String("peer-config", "", "alias for --config")
 	listen := flag.String("listen", ":6380", "internal node RPC listen address")
-	hostname, err := os.Hostname()
-	if err != nil || hostname == "" {
-		hostname = "zeno-node"
-	}
-	name := flag.String("name", hostname, "node name used as the log service name (defaults to hostname)")
+	name := flag.String("name", hostname, "configured node name (defaults to hostname)")
 	flag.Parse()
 	logger.Init(*name)
-	defer logger.Log.Close()
-
-	nodeState := node.NewNodeState()
-	nodeServer := &node.NodeServer{
-		NodeState:                 nodeState,
-		ExpectedHeartbeatInterval: time.Second * 5, // hardcoded but whatever
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	if *path == "" {
+		*path = *peer
 	}
-
-	if *configPath != "" {
-		if err := runLeader(*configPath); err != nil {
-			logger.Log.Error("leader failed", flog.String("error", err.Error()))
-			os.Exit(1)
-		}
-		return
+	cfg := config.Default()
+	var err error
+	if *path != "" {
+		cfg, err = config.Load(*path)
 	}
-	l, err := net.Listen("tcp", *listen)
+	if err == nil {
+		err = node.Run(ctx, cfg, *name, *listen)
+	}
+	stop()
 	if err != nil {
-		logger.Log.Error("node listen failed", flog.String("error", err.Error()))
+		logger.Log.Error("node failed", "error", err.Error())
+	}
+	logger.Log.Close()
+	if err != nil {
 		os.Exit(1)
 	}
-
-	server := grpc.NewServer()
-	pb.RegisterNodeServiceServer(server, nodeServer)
-
-	// run to check if if leader has sent heartbeat
-	termCtx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go utils.RunEveryNTime(termCtx, 5*time.Second, func() {
-		leaderUp := nodeServer.HasLeaderSentHeartbeat()
-		logger.Log.Info("leader up response", "leaderUp", leaderUp)
-
-	})
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	go func() { <-ctx.Done(); server.Stop() }()
-	logger.Log.Info("storage node listening", flog.String("address", l.Addr().String()))
-	if err := server.Serve(l); err != nil {
-		logger.Log.Error("node failed", flog.String("error", err.Error()))
-		os.Exit(1)
-	}
-
-}
-
-// // we should rework this honestly, just vote for a leader at the start or something.
-func runLeader(path string) error {
-	cfg, err := config.Load(path)
-	if err != nil {
-		return err
-	}
-	cluster, err := replication.New(cfg.Cluster, cfg.RPC)
-	if err != nil {
-		return err
-	}
-	defer cluster.Close()
-	l, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.Server.RESPPort)))
-	if err != nil {
-		return err
-	}
-	defer l.Close()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	queue := utils.NewQueue[utils.Message]()
-	go func() {
-		ticker := time.NewTicker(cfg.Heartbeat.Interval.Duration)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				failed, err := cluster.SendHeartbeat()
-				if err != nil {
-					logger.Log.Error("heartbeat failed", flog.String("error", err.Error()))
-					continue
-				}
-				for _, addr := range cluster.ReconcileHealth(failed) {
-					if err := cluster.RestartNode(addr, queue); err != nil {
-						logger.Log.Error("node recovery failed", flog.String("node", addr), flog.String("error", err.Error()))
-					}
-				}
-			}
-		}
-	}()
-	logger.Log.Info("leader listening", flog.String("address", l.Addr().String()))
-	return gateway.Serve(ctx, l, cluster, queue)
 }

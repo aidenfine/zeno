@@ -2,10 +2,12 @@ package node
 
 import (
 	"context"
+	"errors"
 	"time"
 	pb "zeno/proto"
 	"zeno/src/handler"
 	"zeno/src/logger"
+	"zeno/src/replication"
 	"zeno/src/resp"
 
 	"github.com/aidenfine/flog"
@@ -13,24 +15,48 @@ import (
 
 type NodeServer struct {
 	pb.UnimplementedNodeServiceServer
-	NodeState                 *NodeState    // NodeState struct
-	ExpectedHeartbeatInterval time.Duration // ExpectedHeartbeatInterval gives the expected heartbeat interval
+	pb.UnimplementedElectionServiceServer
+	NodeState        *NodeState // NodeState struct
+	electionDeadline time.Time  // time til election will be timed out
+	ElectionTimeout  time.Duration
 }
 
 func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
-	s.NodeState.lastHeartbeat = time.Now().Unix()
-	logger.Log.Info("received heartbeat", flog.String("ping", req.Ping), "time", s.NodeState.lastHeartbeat)
-	return &pb.NodeHeartbeatResponse{
-		Response: "OK",
-	}, nil
-
+	s.NodeState.renewHeartbeat()
+	return &pb.NodeHeartbeatResponse{Response: "OK"}, nil
 }
 
-func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequest) (*pb.ForwardCommandResponse, error) {
-	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args))
+// TODO: update the nodes state based on the election vote
+// handle all other syncing
+func (s *NodeServer) ElectionRequest(ctx context.Context, req *pb.RequestVote) (*pb.RequestVoteResponse, error) {
+	state := s.NodeState
+	state.electionMu.Lock()
+	defer state.electionMu.Unlock()
+	if req.Term > state.currentTerm {
+		state.transition(follower, req.Term, 0)
+	}
+	granted := req.Term == state.currentTerm && req.NodeId != 0 && (state.votedFor == 0 || state.votedFor == req.NodeId)
+	if granted {
+		state.renewHeartbeat()
+		state.votedFor = req.NodeId
+	}
+	return &pb.RequestVoteResponse{Term: state.currentTerm, VoteGranted: granted}, nil
+}
+
+func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequestV2) (*pb.ForwardCommandResponseV2, error) {
+	s.NodeState.electionMu.Lock()
+	term := s.NodeState.currentTerm
+	s.NodeState.electionMu.Unlock()
+	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args), "node state term", term)
 	handlerFunc, ok := handler.Handlers[req.Command]
 	if !ok {
-		return &pb.ForwardCommandResponse{Success: false, Error: "invalid command"}, nil
+		return &pb.ForwardCommandResponseV2{
+				Term:          term,
+				Sucess:        false,
+				ConflictIndex: 0,
+				ConflictTerm:  0,
+			},
+			nil
 	}
 
 	args := make([]resp.Value, len(req.Args))
@@ -43,12 +69,72 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 	if result == "" {
 		result = res.Str
 	}
-	return &pb.ForwardCommandResponse{Success: true, Result: result, Type: res.Type}, nil
+	// at this point we assume nothing went wrong?
+	return &pb.ForwardCommandResponseV2{
+		Term:          term,
+		Sucess:        true,
+		ConflictIndex: 0,
+		ConflictTerm:  0,
+	}, nil
 }
 
 func (s *NodeServer) HasLeaderSentHeartbeat() bool {
-	lastHeartbeat := time.Unix(s.NodeState.lastHeartbeat, 0)
-	deadline := lastHeartbeat.Add(s.ExpectedHeartbeatInterval + 250*time.Millisecond) // 250 ms grace period
-	logger.Log.Info("HasLeaderSentHeartbeat", "deadline", deadline, "lastHeartbeat", lastHeartbeat)
-	return time.Now().Before(deadline)
+	return s.NodeState.heartbeatValidAt(time.Now())
+}
+
+// ShouldRequestElection starts a round when the candidate deadline permits it.
+func (s *NodeServer) ShouldRequestElection() (*pb.RequestVote, bool) {
+	state := s.NodeState
+	state.electionMu.Lock()
+	defer state.electionMu.Unlock()
+	if state.role == leader || state.heartbeatValidAt(time.Now()) {
+		return nil, false
+	}
+	now := time.Now()
+	if state.role == candidate && now.Before(s.electionDeadline) {
+		logger.Log.Info("election has been requested already still waiting", "deadline", s.electionDeadline, "current time", time.Now())
+		return &pb.RequestVote{}, false
+	}
+
+	timeout, _ := state.randomizedTimeout(s.ElectionTimeout, 2*s.ElectionTimeout)
+	s.electionDeadline = now.Add(timeout)
+	state.transition(candidate, state.currentTerm+1, 0)
+	state.votedFor = state.id
+
+	logger.Log.Info("node state after requesting vote", "deadline", s.electionDeadline, "node state current term", s.NodeState.currentTerm)
+
+	return &pb.RequestVote{
+		Term:         s.NodeState.currentTerm,
+		NodeId:       state.id,
+		LastLogIndex: 0,
+		LastLogTerm:  s.NodeState.currentTerm - 1,
+	}, true
+}
+
+func (s *NodeServer) ProcessElection(term uint64, results map[string]replication.VoteResult) error {
+	state := s.NodeState
+	state.electionMu.Lock()
+	defer state.electionMu.Unlock()
+	totalNodes := len(results) + 1
+	totalVotesGranted := 1 // the candidate voted for itself
+	for _, resp := range results {
+		if resp.Err != nil || resp.Response == nil {
+			continue
+		}
+		if resp.Response.Term > state.currentTerm {
+			state.transition(follower, resp.Response.Term, 0)
+		}
+		if resp.Response.Term == term && resp.Response.VoteGranted {
+			totalVotesGranted++
+		}
+	}
+
+	logger.Log.Info("PROCESSING ELECTION", "total nodes", totalNodes, "totalVotesGranted", totalVotesGranted)
+	if state.role == candidate && state.currentTerm == term && (totalNodes/2) < totalVotesGranted {
+		state.transition(leader, term, state.id)
+		return nil
+	}
+
+	return errors.New("node did not get enough votes, election has failed")
+
 }

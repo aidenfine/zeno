@@ -19,14 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ElectionService_ElectionVote_FullMethodName = "/Election.ElectionService/ElectionVote"
+	ElectionService_ElectionRequest_FullMethodName = "/Election.ElectionService/ElectionRequest"
 )
 
 // ElectionServiceClient is the client API for ElectionService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ElectionServiceClient interface {
-	ElectionVote(ctx context.Context, in *RequestVote, opts ...grpc.CallOption) (*RequestVoteResponse, error)
+	ElectionRequest(ctx context.Context, in *RequestVote, opts ...grpc.CallOption) (*RequestVoteResponse, error)
 }
 
 type electionServiceClient struct {
@@ -37,10 +37,10 @@ func NewElectionServiceClient(cc grpc.ClientConnInterface) ElectionServiceClient
 	return &electionServiceClient{cc}
 }
 
-func (c *electionServiceClient) ElectionVote(ctx context.Context, in *RequestVote, opts ...grpc.CallOption) (*RequestVoteResponse, error) {
+func (c *electionServiceClient) ElectionRequest(ctx context.Context, in *RequestVote, opts ...grpc.CallOption) (*RequestVoteResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RequestVoteResponse)
-	err := c.cc.Invoke(ctx, ElectionService_ElectionVote_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, ElectionService_ElectionRequest_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (c *electionServiceClient) ElectionVote(ctx context.Context, in *RequestVot
 // All implementations must embed UnimplementedElectionServiceServer
 // for forward compatibility.
 type ElectionServiceServer interface {
-	ElectionVote(context.Context, *RequestVote) (*RequestVoteResponse, error)
+	ElectionRequest(context.Context, *RequestVote) (*RequestVoteResponse, error)
 	mustEmbedUnimplementedElectionServiceServer()
 }
 
@@ -62,8 +62,8 @@ type ElectionServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedElectionServiceServer struct{}
 
-func (UnimplementedElectionServiceServer) ElectionVote(context.Context, *RequestVote) (*RequestVoteResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ElectionVote not implemented")
+func (UnimplementedElectionServiceServer) ElectionRequest(context.Context, *RequestVote) (*RequestVoteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ElectionRequest not implemented")
 }
 func (UnimplementedElectionServiceServer) mustEmbedUnimplementedElectionServiceServer() {}
 func (UnimplementedElectionServiceServer) testEmbeddedByValue()                         {}
@@ -86,20 +86,20 @@ func RegisterElectionServiceServer(s grpc.ServiceRegistrar, srv ElectionServiceS
 	s.RegisterService(&ElectionService_ServiceDesc, srv)
 }
 
-func _ElectionService_ElectionVote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _ElectionService_ElectionRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RequestVote)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ElectionServiceServer).ElectionVote(ctx, in)
+		return srv.(ElectionServiceServer).ElectionRequest(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ElectionService_ElectionVote_FullMethodName,
+		FullMethod: ElectionService_ElectionRequest_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ElectionServiceServer).ElectionVote(ctx, req.(*RequestVote))
+		return srv.(ElectionServiceServer).ElectionRequest(ctx, req.(*RequestVote))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -112,8 +112,8 @@ var ElectionService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*ElectionServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "ElectionVote",
-			Handler:    _ElectionService_ElectionVote_Handler,
+			MethodName: "ElectionRequest",
+			Handler:    _ElectionService_ElectionRequest_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

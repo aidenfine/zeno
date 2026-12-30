@@ -17,11 +17,13 @@ import (
 // peerClient handles outbound gRPC calls to a single peer node.
 // It knows *how* to talk to a peer, not *whether* we should — that
 // policy lives in the cluster layer (see cluster.go).
+// TODO: seperating client and election server is kinda ugly we should fix this later.
 type peerClient struct {
-	addr    string
-	timeout time.Duration
-	conn    *grpc.ClientConn
-	client  pb.NodeServiceClient
+	addr     string
+	timeout  time.Duration
+	conn     *grpc.ClientConn
+	client   pb.NodeServiceClient
+	election pb.ElectionServiceClient
 }
 
 func newPeerClient(addr string, port int, timeout time.Duration) (*peerClient, error) {
@@ -32,7 +34,13 @@ func newPeerClient(addr string, port int, timeout time.Duration) (*peerClient, e
 	if err != nil {
 		return nil, err
 	}
-	return &peerClient{addr: addr, timeout: timeout, conn: conn, client: pb.NewNodeServiceClient(conn)}, nil
+	return &peerClient{
+		addr:     addr,
+		timeout:  timeout,
+		conn:     conn,
+		client:   pb.NewNodeServiceClient(conn),
+		election: pb.NewElectionServiceClient(conn),
+	}, nil
 }
 
 func (p *peerClient) heartbeat() (*pb.NodeHeartbeatResponse, error) {
@@ -48,19 +56,33 @@ func (p *peerClient) heartbeat() (*pb.NodeHeartbeatResponse, error) {
 	return resp, nil
 }
 
-func (p *peerClient) forwardCommand(command string, args []resp.Value) (*pb.ForwardCommandResponse, error) {
+func (p *peerClient) forwardCommand(command string, args []resp.Value) (*pb.ForwardCommandResponseV2, error) {
 	strArgs := make([]string, len(args))
 	for i, a := range args {
 		strArgs[i] = a.Bulk
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), p.timeout)
 	defer cancel()
-	resp, err := p.client.ForwardCommand(ctx, &pb.ForwardCommandRequest{
+	resp, err := p.client.ForwardCommand(ctx, &pb.ForwardCommandRequestV2{
 		Command: command,
 		Args:    strArgs,
 	})
+	logger.Log.Info("response from forward command", "repsonse", resp)
 	if err != nil {
 		logger.Log.Error("failed to send message to node", flog.String("error", err.Error()))
+		return nil, err
+	}
+	return resp, nil
+}
+
+func (p *peerClient) requestElection(request *pb.RequestVote) (*pb.RequestVoteResponse, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), p.timeout)
+	defer cancel()
+
+	resp, err := p.election.ElectionRequest(ctx, request)
+	logger.Log.Info("send election request", "request", request, "response", resp)
+	if err != nil {
+		logger.Log.Error("failed to send election request")
 		return nil, err
 	}
 	return resp, nil

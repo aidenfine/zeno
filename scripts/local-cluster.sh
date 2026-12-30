@@ -16,13 +16,11 @@ awk -v count="$count" 'BEGIN {
         if (i == 1) print "    build: {context: ., target: node}"
         else print "    pull_policy: never"
         print "    hostname: node-" i
-        if (i == 1) {
-            print "    command: [--config, /app/zeno.yaml]"
-            print "    ports: [\"127.0.0.1:6379:6379\"]"
-            print "    configs:"
-            print "      - source: cluster"
-            print "        target: /app/zeno.yaml"
-        }
+        print "    command: [--config, /app/zeno.yaml]"
+        printf "    ports: [\"127.0.0.1:%d:6379\"]\n", 6378 + i
+        print "    configs:"
+        print "      - source: cluster"
+        print "        target: /app/zeno.yaml"
     }
     print "configs:"
     print "  cluster:"
