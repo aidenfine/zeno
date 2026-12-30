@@ -12,7 +12,7 @@ func TestHealthTransitionsPreserveConfiguredRoles(t *testing.T) {
 		{IP: "reader", State: "read"},
 		{IP: "disabled", State: "down"},
 	}}
-	c, err := New(cfg.Cluster, cfg.RPC)
+	c, err := New(cfg.Cluster, cfg.RPC, "leader")
 	if err != nil {
 		t.Fatal(err)
 	}

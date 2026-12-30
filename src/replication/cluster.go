@@ -23,8 +23,7 @@ const (
 )
 
 type Cluster struct {
-	currentLeader string
-	nodes         []string // list of node ips (excludes the leader)
+	nodes         []string // list of node ips (excludes this node)
 	ipToContainer map[string]string
 	nodeState     map[string]int // ip: node state (0 - no read or write, 1 - read, 2 - write, 3 - read and write (normal state), 4 - node is down)
 	desiredState  map[string]int
@@ -32,9 +31,14 @@ type Cluster struct {
 	mu            sync.Mutex
 }
 
-func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
+type VoteResult struct {
+	Response *pb.RequestVoteResponse
+	Err      error
+}
+
+func New(cfg config.ClusterConfig, rpc config.RPCConfig, self string) (*Cluster, error) {
 	n := &Cluster{
-		currentLeader: cfg.Leader,
+
 		ipToContainer: make(map[string]string),
 		nodeState:     make(map[string]int),
 		desiredState:  make(map[string]int),
@@ -47,7 +51,7 @@ func New(cfg config.ClusterConfig, rpc config.RPCConfig) (*Cluster, error) {
 			n.Close()
 			return nil, fmt.Errorf("invalid state %q for node %s", node.State, node.IP)
 		}
-		if node.IP == cfg.Leader {
+		if node.IP == self {
 			continue
 		}
 		peer, err := newPeerClient(node.IP, rpc.DialPort, rpc.Timeout.Duration)
@@ -215,11 +219,11 @@ func (n *Cluster) SendCommand(command string, args []resp.Value) resp.Value {
 	return result
 }
 
-func (n *Cluster) SendRequestVote(request *pb.RequestVote) ([]string, error) {
+func (n *Cluster) SendRequestVote(request *pb.RequestVote) (map[string]VoteResult, error) {
 	var (
-		mu          sync.Mutex
-		wg          sync.WaitGroup
-		failedNodes = []string{}
+		mu      sync.Mutex
+		wg      sync.WaitGroup
+		results = make(map[string]VoteResult)
 	)
 	for _, node := range n.nodes {
 		wg.Add(1)
@@ -235,14 +239,12 @@ func (n *Cluster) SendRequestVote(request *pb.RequestVote) ([]string, error) {
 			}
 			resp, err := nodePeer.requestElection(request)
 			logger.Log.Info("request election response", "resp", resp)
-			if err != nil {
-				mu.Lock()
-				failedNodes = append(failedNodes, node)
-				mu.Unlock()
-			}
+			mu.Lock()
+			results[node] = VoteResult{Response: resp, Err: err}
+			mu.Unlock()
 		}(node)
 	}
 
 	wg.Wait()
-	return failedNodes, nil
+	return results, nil
 }

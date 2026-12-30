@@ -1,6 +1,7 @@
 package replication
 
 import (
+	"context"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -8,11 +9,25 @@ import (
 	"time"
 	pb "zeno/proto"
 	"zeno/src/config"
-	"zeno/src/node"
 	"zeno/src/resp"
 
 	"google.golang.org/grpc"
 )
+
+type pingServer struct {
+	pb.UnimplementedNodeServiceServer
+}
+
+func (pingServer) ForwardCommand(_ context.Context, req *pb.ForwardCommandRequestV2) (*pb.ForwardCommandResponseV2, error) {
+	return &pb.ForwardCommandResponseV2{Sucess: req.Command == "PING"}, nil
+}
+
+func (pingServer) Heartbeat(_ context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatResponse, error) {
+	if req.Ping == "PING" {
+		return &pb.NodeHeartbeatResponse{Response: "OK"}, nil
+	}
+	return &pb.NodeHeartbeatResponse{}, nil
+}
 
 type countingListener struct {
 	net.Listener
@@ -35,12 +50,12 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 	}
 	counted := &countingListener{Listener: listener}
 	server := grpc.NewServer()
-	pb.RegisterNodeServiceServer(server, &node.NodeServer{NodeState: &node.NodeState{}})
+	pb.RegisterNodeServiceServer(server, pingServer{})
 	go server.Serve(counted)
 	defer server.Stop()
 	cfg := config.Default()
 	addr := listener.Addr().String()
-	cluster, err := New(config.ClusterConfig{Leader: "leader", Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC)
+	cluster, err := New(config.ClusterConfig{Leader: "leader", Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC, "leader")
 	if err != nil {
 		t.Fatal(err)
 	}
