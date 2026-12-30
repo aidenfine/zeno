@@ -111,7 +111,7 @@ func (s *NodeServer) ProcessElection(term uint64, results map[string]replication
 	state := s.NodeState
 	state.electionMu.Lock()
 	defer state.electionMu.Unlock()
-	totalNodes := 0
+	totalNodes := 1        // at least itself will always be up if this code is running.
 	totalVotesGranted := 1 // the candidate voted for itself
 	for _, resp := range results {
 		if resp.Err != nil || resp.Response == nil {
