@@ -7,7 +7,8 @@ import (
 )
 
 type Aof struct {
-	File *os.File
-	Rd   *bufio.Reader
-	Mu   sync.Mutex
+	File    *os.File
+	Rd      *bufio.Reader
+	Mu      sync.Mutex
+	ErrChan chan error
 }

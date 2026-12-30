@@ -64,11 +64,7 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 		args[i] = resp.Value{Type: "bulk", Bulk: a}
 	}
 
-	res := handlerFunc(args)
-	result := res.Bulk
-	if result == "" {
-		result = res.Str
-	}
+	_ = handlerFunc(args)
 	// at this point we assume nothing went wrong?
 	return &pb.ForwardCommandResponseV2{
 		Term:          term,
@@ -115,12 +111,13 @@ func (s *NodeServer) ProcessElection(term uint64, results map[string]replication
 	state := s.NodeState
 	state.electionMu.Lock()
 	defer state.electionMu.Unlock()
-	totalNodes := len(results) + 1
+	totalNodes := 0
 	totalVotesGranted := 1 // the candidate voted for itself
 	for _, resp := range results {
 		if resp.Err != nil || resp.Response == nil {
 			continue
 		}
+		totalNodes++ // node is considered up and didnt error, we must count the vote
 		if resp.Response.Term > state.currentTerm {
 			state.transition(follower, resp.Response.Term, 0)
 		}

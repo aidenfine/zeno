@@ -2,6 +2,7 @@ package aof
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"os"
 	"time"
@@ -14,14 +15,19 @@ func NewAof(path string) (*Aof, error) {
 		return nil, err
 	}
 	aof := &Aof{
-		File: f,
-		Rd:   bufio.NewReader(f),
+		File:    f,
+		Rd:      bufio.NewReader(f),
+		ErrChan: make(chan error, 1),
 	}
 	go func() {
 		for {
 			aof.Mu.Lock()
-			aof.File.Sync()
+			err := aof.File.Sync()
 			aof.Mu.Unlock()
+			if err != nil {
+				aof.ErrChan <- fmt.Errorf("AOF sync failed: %w", err)
+				return
+			}
 			time.Sleep(time.Second)
 		}
 

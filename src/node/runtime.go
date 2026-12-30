@@ -2,19 +2,21 @@ package node
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"strconv"
 	"sync"
 	"time"
 
-	"google.golang.org/grpc"
 	pb "zeno/proto"
 	"zeno/src/config"
 	"zeno/src/gateway"
 	"zeno/src/logger"
 	"zeno/src/replication"
 	"zeno/src/utils"
+
+	"google.golang.org/grpc"
 )
 
 // Run serves peer RPCs for the process lifetime. Configured members also participate in elections.
@@ -23,8 +25,8 @@ func Run(parent context.Context, cfg *config.Config, name, listen string) error 
 	state := NewNodeState(interval)
 	ns := &NodeServer{NodeState: state, ElectionTimeout: interval}
 	var cluster *replication.Cluster
+	var self string
 	if len(cfg.Cluster.Nodes) > 0 {
-		var self string
 		for _, n := range cfg.Cluster.Nodes {
 			if n.Name == name || n.IP == name || n.IP == listen {
 				if self != "" {
@@ -97,7 +99,12 @@ func Run(parent context.Context, cfg *config.Config, name, listen string) error 
 		case <-ticker.C:
 			if req, ok := ns.ShouldRequestElection(); ok {
 				results, _ := cluster.SendRequestVote(req)
-				ns.ProcessElection(req.Term, results)
+				err := ns.ProcessElection(req.Term, results)
+				if err != nil {
+					logger.Log.Error("process election has failed", "err", err)
+				} else {
+					logger.Log.Info("elected leader", "term", req.Term, "leader_id", req.NodeId, "leader_ip", self)
+				}
 			}
 		case <-ctx.Done():
 			return nil
@@ -111,6 +118,10 @@ func serveLeader(parent context.Context, cfg *config.Config, c *replication.Clus
 	l, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.Server.RESPPort)))
 	if err != nil {
 		return err
+	}
+	if l == nil {
+		logger.Log.Error("serveLeader tcp listener returned nil", "listener", l)
+		return errors.New("listener cannot be nil")
 	}
 	ctx, cancel := context.WithCancel(parent)
 	var workers sync.WaitGroup
@@ -132,6 +143,8 @@ func serveLeader(parent context.Context, cfg *config.Config, c *replication.Clus
 			}
 		}
 	})
-	logger.Log.Info("elected leader", "term", term, "address", l.Addr().String())
+	if l.Addr() != nil {
+		logger.Log.Info("leader listening", "term", term, "address", l.Addr().String())
+	}
 	return gateway.Serve(ctx, l, c, queue)
 }
