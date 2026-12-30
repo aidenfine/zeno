@@ -89,9 +89,9 @@ func main() {
 		logger.Log.Info("leader up response", "leaderUp", leaderUp)
 		// only request vote once? so we dont loop voiting process?
 		if !leaderUp {
-			request, err := nodeServer.RequestVote()
-			if err != nil {
-				logger.Log.Error("failed to request vote", "err", err)
+			request, yes := nodeServer.ShouldRequestElection()
+			if !yes {
+				return
 			}
 			cluster.SendRequestVote(request)
 

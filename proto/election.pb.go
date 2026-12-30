@@ -144,9 +144,9 @@ const file_proto_election_proto_rawDesc = "" +
 	"\x0elast_log_index\x18\x03 \x01(\rR\flastLogIndex\x12\"\n" +
 	"\rlast_log_term\x18\x04 \x01(\x04R\vlastLogTerm\"1\n" +
 	"\x13RequestVoteResponse\x12\x1a\n" +
-	"\bresponse\x18\x01 \x01(\tR\bresponse2W\n" +
-	"\x0fElectionService\x12D\n" +
-	"\fElectionVote\x12\x15.Election.RequestVote\x1a\x1d.Election.RequestVoteResponseB\fZ\n" +
+	"\bresponse\x18\x01 \x01(\tR\bresponse2Z\n" +
+	"\x0fElectionService\x12G\n" +
+	"\x0fElectionRequest\x12\x15.Election.RequestVote\x1a\x1d.Election.RequestVoteResponseB\fZ\n" +
 	"zeno/protob\x06proto3"
 
 var (
@@ -167,8 +167,8 @@ var file_proto_election_proto_goTypes = []any{
 	(*RequestVoteResponse)(nil), // 1: Election.RequestVoteResponse
 }
 var file_proto_election_proto_depIdxs = []int32{
-	0, // 0: Election.ElectionService.ElectionVote:input_type -> Election.RequestVote
-	1, // 1: Election.ElectionService.ElectionVote:output_type -> Election.RequestVoteResponse
+	0, // 0: Election.ElectionService.ElectionRequest:input_type -> Election.RequestVote
+	1, // 1: Election.ElectionService.ElectionRequest:output_type -> Election.RequestVoteResponse
 	1, // [1:2] is the sub-list for method output_type
 	0, // [0:1] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name

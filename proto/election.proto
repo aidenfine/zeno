@@ -13,9 +13,9 @@ message RequestVote {
 }
 
 message RequestVoteResponse {
-    string response =1;
+    string response = 1;
 }
 
 service ElectionService {
-    rpc ElectionVote(RequestVote) returns (RequestVoteResponse);
+    rpc ElectionRequest(RequestVote) returns (RequestVoteResponse);
 }

@@ -27,7 +27,17 @@ func (s *NodeServer) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest
 	return &pb.NodeHeartbeatResponse{
 		Response: "OK",
 	}, nil
+}
 
+// TODO: update the nodes state based on the election vote
+// handle all other syncing
+func (s *NodeServer) ElectionRequest(ctx context.Context, req *pb.RequestVote) (*pb.RequestVoteResponse, error) {
+	if req.Term < s.NodeState.currentTerm {
+		s.NodeState.currentTerm = req.Term
+	}
+	return &pb.RequestVoteResponse{
+		Response: "OK",
+	}, nil
 }
 
 func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandRequestV2) (*pb.ForwardCommandResponseV2, error) {
@@ -67,11 +77,11 @@ func (s *NodeServer) HasLeaderSentHeartbeat() bool {
 }
 
 // messages to all nodes must be sent at the exact same time.
-func (s *NodeServer) RequestVote() (*pb.RequestVote, error) {
+func (s *NodeServer) ShouldRequestElection() (*pb.RequestVote, bool) {
 	now := time.Now()
 	if s.electionRequested && now.Before(s.electionDeadline) {
 		logger.Log.Info("election has been requested already still waiting", "deadline", s.electionDeadline, "current time", time.Now())
-		return &pb.RequestVote{}, nil
+		return &pb.RequestVote{}, false
 	}
 
 	if !s.electionRequested {
@@ -88,5 +98,5 @@ func (s *NodeServer) RequestVote() (*pb.RequestVote, error) {
 		NodeId:       2,
 		LastLogIndex: 0,
 		LastLogTerm:  s.NodeState.currentTerm - 1,
-	}, nil
+	}, true
 }
