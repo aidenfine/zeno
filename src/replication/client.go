@@ -34,7 +34,13 @@ func newPeerClient(addr string, port int, timeout time.Duration) (*peerClient, e
 	if err != nil {
 		return nil, err
 	}
-	return &peerClient{addr: addr, timeout: timeout, conn: conn, client: pb.NewNodeServiceClient(conn)}, nil
+	return &peerClient{
+		addr:     addr,
+		timeout:  timeout,
+		conn:     conn,
+		client:   pb.NewNodeServiceClient(conn),
+		election: pb.NewElectionServiceClient(conn),
+	}, nil
 }
 
 func (p *peerClient) heartbeat() (*pb.NodeHeartbeatResponse, error) {
