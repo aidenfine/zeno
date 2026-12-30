@@ -235,7 +235,7 @@ func (n *Cluster) SendRequestVote(request *pb.RequestVote) ([]string, error) {
 			}
 			resp, err := nodePeer.requestElection(request)
 			logger.Log.Info("request election response", "resp", resp)
-			if err != nil || resp.Response != "OK" {
+			if err != nil {
 				mu.Lock()
 				failedNodes = append(failedNodes, node)
 				mu.Unlock()

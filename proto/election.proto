@@ -13,7 +13,8 @@ message RequestVote {
 }
 
 message RequestVoteResponse {
-    string response = 1;
+    uint64 term = 1;
+    bool vote_granted = 2;
 }
 
 service ElectionService {

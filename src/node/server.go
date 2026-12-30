@@ -36,7 +36,8 @@ func (s *NodeServer) ElectionRequest(ctx context.Context, req *pb.RequestVote) (
 		s.NodeState.currentTerm = req.Term
 	}
 	return &pb.RequestVoteResponse{
-		Response: "OK",
+		VoteGranted: true,
+		Term:        s.NodeState.currentTerm,
 	}, nil
 }
 

@@ -91,7 +91,8 @@ func (x *RequestVote) GetLastLogTerm() uint64 {
 
 type RequestVoteResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Response      string                 `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	VoteGranted   bool                   `protobuf:"varint,2,opt,name=vote_granted,json=voteGranted,proto3" json:"vote_granted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -126,11 +127,18 @@ func (*RequestVoteResponse) Descriptor() ([]byte, []int) {
 	return file_proto_election_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *RequestVoteResponse) GetResponse() string {
+func (x *RequestVoteResponse) GetTerm() uint64 {
 	if x != nil {
-		return x.Response
+		return x.Term
 	}
-	return ""
+	return 0
+}
+
+func (x *RequestVoteResponse) GetVoteGranted() bool {
+	if x != nil {
+		return x.VoteGranted
+	}
+	return false
 }
 
 var File_proto_election_proto protoreflect.FileDescriptor
@@ -142,9 +150,10 @@ const file_proto_election_proto_rawDesc = "" +
 	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\x04R\x06nodeId\x12$\n" +
 	"\x0elast_log_index\x18\x03 \x01(\rR\flastLogIndex\x12\"\n" +
-	"\rlast_log_term\x18\x04 \x01(\x04R\vlastLogTerm\"1\n" +
-	"\x13RequestVoteResponse\x12\x1a\n" +
-	"\bresponse\x18\x01 \x01(\tR\bresponse2Z\n" +
+	"\rlast_log_term\x18\x04 \x01(\x04R\vlastLogTerm\"L\n" +
+	"\x13RequestVoteResponse\x12\x12\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x12!\n" +
+	"\fvote_granted\x18\x02 \x01(\bR\vvoteGranted2Z\n" +
 	"\x0fElectionService\x12G\n" +
 	"\x0fElectionRequest\x12\x15.Election.RequestVote\x1a\x1d.Election.RequestVoteResponseB\fZ\n" +
 	"zeno/protob\x06proto3"
