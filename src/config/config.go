@@ -59,9 +59,8 @@ type ClusterConfig struct {
 }
 
 type NodeConfig struct {
-	IP    string `yaml:"ip"`
-	Name  string `yaml:"name"`  // human/container name, e.g. "zeno-a1"
-	State string `yaml:"state"` // read-write | read | write | none | down
+	IP   string `yaml:"ip"`
+	Name string `yaml:"name"` // human/container name, e.g. "zeno-a1"
 }
 
 func Default() *Config {
@@ -124,11 +123,6 @@ func (c *Config) validate() error {
 			return fmt.Errorf("duplicate node %q", n.IP)
 		}
 		seen[n.IP] = true
-		switch n.State {
-		case "none", "read", "write", "read-write", "down":
-		default:
-			return fmt.Errorf("invalid state %q for node %s", n.State, n.IP)
-		}
 		if n.IP == c.Cluster.Leader {
 			leaderFound = true
 		}

@@ -10,7 +10,5 @@ cluster:
   nodes:
     - ip: 127.0.0.1:6380
       name: node-a
-      state: read-write
     - ip: 127.0.0.1:6381
       name: node-b
-      state: read-write

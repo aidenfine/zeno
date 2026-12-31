@@ -131,11 +131,6 @@ func serveLeader(parent context.Context, cfg *config.Config, c *replication.Clus
 		defer ticker.Stop()
 		for ctx.Err() == nil {
 			failed, _ := c.SendHeartbeat()
-			// for _, addr := range c.ReconcileHealth(failed) {
-			// if err := c.RestartNode(addr, queue); err != nil {
-			// logger.Log.Error("node recovery failed", "node", addr, "error", err)
-			// }
-			// }
 			logger.Log.Info("failed nodes after heartbeat", "failed", failed)
 
 			select {
