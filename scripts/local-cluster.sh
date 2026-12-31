@@ -31,6 +31,5 @@ awk -v count="$count" 'BEGIN {
     for (i = 1; i <= count; i++) {
         print "          - ip: node-" i
         print "            name: node-" i
-        print "            state: read-write"
     }
 }' | docker compose -p zeno-local -f - "$@"

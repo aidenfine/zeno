@@ -55,7 +55,7 @@ func TestConcurrentCommandsAndHeartbeatsReuseConnection(t *testing.T) {
 	defer server.Stop()
 	cfg := config.Default()
 	addr := listener.Addr().String()
-	cluster, err := New(config.ClusterConfig{Leader: "leader", Nodes: []config.NodeConfig{{IP: addr, State: "read-write"}}}, cfg.RPC, "leader")
+	cluster, err := New(config.ClusterConfig{Leader: "leader", Nodes: []config.NodeConfig{{IP: addr}}}, cfg.RPC, "leader")
 	if err != nil {
 		t.Fatal(err)
 	}
