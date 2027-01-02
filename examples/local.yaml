@@ -1,7 +1,7 @@
 server:
   resp_port: 6379
 heartbeat:
-  interval: 5s
+  interval: 250ms
 rpc:
   dial_port: 6380
   timeout: 2s

@@ -17,8 +17,9 @@ func main() {
 	peer := flag.String("peer-config", "", "alias for --config")
 	listen := flag.String("listen", ":6380", "internal node RPC listen address")
 	name := flag.String("name", hostname, "configured node name (defaults to hostname)")
+	logLevel := flag.String("log-level", "INFO", "sets log level for internal logger")
 	flag.Parse()
-	logger.Init(*name)
+	logger.Init(*name, *logLevel)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	if *path == "" {
 		*path = *peer
