@@ -9,6 +9,7 @@ import (
 	"zeno/src/logger"
 	"zeno/src/replication"
 	"zeno/src/resp"
+	"zeno/src/utils"
 
 	"github.com/aidenfine/flog"
 )
@@ -47,7 +48,7 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 	s.NodeState.electionMu.Lock()
 	term := s.NodeState.currentTerm
 	s.NodeState.electionMu.Unlock()
-	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args), "node state term", term)
+	logger.Log.Info("received command", flog.String("type", req.Command), flog.Array("command", req.Args), "node state term", term, "args FROM REQ", req.Args)
 	handlerFunc, ok := handler.Handlers[req.Command]
 	if !ok {
 		return &pb.ForwardCommandResponseV2{
@@ -65,6 +66,13 @@ func (s *NodeServer) ForwardCommand(ctx context.Context, req *pb.ForwardCommandR
 	}
 
 	_ = handlerFunc(args)
+	message := utils.Message{
+		Command: req.Command,
+		Args:    args,
+	}
+
+	s.NodeState.appendMessage(message) // append message to message state to track all messages
+
 	// at this point we assume nothing went wrong?
 	return &pb.ForwardCommandResponseV2{
 		Term:          term,

@@ -67,7 +67,6 @@ func Run(parent context.Context, cfg *config.Config, name, listen string) error 
 	}
 	ticker := time.NewTicker(max(time.Millisecond, interval/8))
 	defer ticker.Stop()
-	queue := utils.NewQueue[utils.Message]()
 	for {
 		state.electionMu.Lock()
 		role, term, changed := state.role, state.currentTerm, state.changed
@@ -75,7 +74,7 @@ func Run(parent context.Context, cfg *config.Config, name, listen string) error 
 		if role == leader {
 			leaderCtx, stop := context.WithCancel(ctx)
 			done := make(chan error, 1)
-			workers.Go(func() { done <- serveLeader(leaderCtx, cfg, cluster, queue, term) })
+			workers.Go(func() { done <- serveLeader(leaderCtx, cfg, cluster, state.appendMessage, term) })
 			select {
 			case <-changed:
 				stop()
@@ -114,7 +113,7 @@ func Run(parent context.Context, cfg *config.Config, name, listen string) error 
 	}
 }
 
-func serveLeader(parent context.Context, cfg *config.Config, c *replication.Cluster, queue *utils.Queue[utils.Message], term uint64) error {
+func serveLeader(parent context.Context, cfg *config.Config, c *replication.Cluster, appendMessage func(utils.Message), term uint64) error {
 	l, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.Server.RESPPort)))
 	if err != nil {
 		return err
@@ -143,5 +142,5 @@ func serveLeader(parent context.Context, cfg *config.Config, c *replication.Clus
 	if l.Addr() != nil {
 		logger.Log.Info("leader listening", "term", term, "address", l.Addr().String())
 	}
-	return gateway.Serve(ctx, l, c, queue)
+	return gateway.Serve(ctx, l, c, appendMessage)
 }
