@@ -6,7 +6,6 @@ rpc:
   dial_port: 6380
   timeout: 2s
 cluster:
-  leader: 127.0.0.1:6380
   nodes:
     - ip: 127.0.0.1:6380
       name: node-a
