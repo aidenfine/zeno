@@ -7,7 +7,7 @@ server:
   grpc_port: 6380 # legacy field; nodes use --listen instead
 
 heartbeat:
-  interval: 5s # how often the leader pings peers
+  interval: 250ms # how often the leader pings peers
 
 rpc:
   dial_port: 6380 # port used to dial peers (their grpc_port)
