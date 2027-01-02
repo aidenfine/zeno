@@ -220,7 +220,7 @@ func TestClusterCommands(t *testing.T) {
 		want string
 	}{
 		{[]string{"PING"}, "+PONG\r\n"},
-		{[]string{"SET", "name", "joe"}, "+OK\r\n"},
+		{[]string{"SET", "name", "Joe"}, "+OK\r\n"},
 		{[]string{"GET", "name"}, "$3\r\nJoe\r\n"},
 		{[]string{"HSET", "users", "42", "Lin"}, "+OK\r\n"},
 		{[]string{"HGET", "users", "42"}, "$3\r\nLin\r\n"},
