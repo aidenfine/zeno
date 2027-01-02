@@ -28,7 +28,8 @@ func TestLeaderServesWithoutRPC(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, cluster, utils.NewQueue[utils.Message]()) }()
+	recorded := make(chan utils.Message, 3)
+	go func() { done <- Serve(ctx, listener, cluster, func(m utils.Message) { recorded <- m }) }()
 	conn, err := net.Dial("tcp", listener.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +47,13 @@ func TestLeaderServesWithoutRPC(t *testing.T) {
 		if err != nil || got != want {
 			t.Fatalf("response = %q, %v; want %q", got, err, want)
 		}
+	}
+	if len(recorded) != 1 {
+		t.Fatalf("recorded %d commands, want one successful write", len(recorded))
+	}
+	m := <-recorded
+	if m.Command != "SET" || len(m.Args) != 2 || m.Args[0].Bulk != "name" || m.Args[1].Bulk != "zeno" {
+		t.Fatalf("unexpected recorded message: %+v", m)
 	}
 	cancel()
 	select {

@@ -11,7 +11,7 @@ import (
 	"zeno/src/writer"
 )
 
-func Serve(ctx context.Context, listener net.Listener, cluster *replication.Cluster, queue *utils.Queue[utils.Message]) error {
+func Serve(ctx context.Context, listener net.Listener, cluster *replication.Cluster, appendMessage func(utils.Message)) error {
 	stop := context.AfterFunc(ctx, func() { listener.Close() })
 	defer stop()
 	for {
@@ -22,11 +22,11 @@ func Serve(ctx context.Context, listener net.Listener, cluster *replication.Clus
 			}
 			return err
 		}
-		go handleConnection(ctx, conn, cluster, queue)
+		go handleConnection(ctx, conn, cluster, appendMessage)
 	}
 }
 
-func handleConnection(ctx context.Context, conn net.Conn, cluster *replication.Cluster, queue *utils.Queue[utils.Message]) {
+func handleConnection(ctx context.Context, conn net.Conn, cluster *replication.Cluster, appendMessage func(utils.Message)) {
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stop()
@@ -47,7 +47,7 @@ func handleConnection(ctx context.Context, conn net.Conn, cluster *replication.C
 		args := value.Array[1:]
 		result := cluster.SendCommand(command, args)
 		if (command == "SET" || command == "HSET") && result.Type != "error" {
-			queue.Enqueue(*utils.NewMessage(command, args))
+			appendMessage(utils.Message{Command: command, Args: args})
 		}
 		if w.Write(result) != nil {
 			return

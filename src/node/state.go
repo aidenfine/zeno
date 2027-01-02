@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"sync"
 	"time"
+	"zeno/src/utils"
 )
 
 type electionRole uint8
@@ -27,13 +28,16 @@ type NodeState struct {
 	votedFor    uint64 // zero means no vote in the current term
 	currentTerm uint64 // CurrentTerm is what term the node is on.
 	leaderId    uint64
-	// commands          []utils.Message
-	// prevCommandIndex  int
-	// prevCommandTerm   uint64
+
+	commandsMu       sync.Mutex
+	commands         []utils.Message
+	prevCommandIndex int
+	prevCommandTerm  uint64
+	// leaderCommitIndex int // what index has been received by majority
+
 	heartbeatMu       sync.Mutex
 	heartbeatTimeout  time.Duration
 	heartbeatDeadline time.Time
-	// leaderCommitIndex int // what index has been received by majority
 }
 
 func NewNodeState(interval time.Duration) *NodeState {
@@ -82,4 +86,16 @@ func (s *NodeState) transition(role electionRole, term, leaderID uint64) {
 	s.role, s.currentTerm, s.leaderId = role, term, leaderID
 	close(s.changed)
 	s.changed = make(chan struct{})
+}
+
+// TODO: this will need to be expanded to handle compression so messages slice doesnt become too large. We could bound this then store in
+// memory and some on disk???
+func (s *NodeState) appendMessage(command utils.Message) {
+	s.commandsMu.Lock()
+	defer s.commandsMu.Unlock()
+
+	s.prevCommandIndex = len(s.commands) // assuming the next index will offset the -1
+	s.prevCommandTerm = s.currentTerm
+	s.commands = append(s.commands, command)
+
 }
