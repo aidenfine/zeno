@@ -54,8 +54,7 @@ type StorageConfig struct {
 }
 
 type ClusterConfig struct {
-	Leader string       `yaml:"leader"` // ip of the initial leader node
-	Nodes  []NodeConfig `yaml:"nodes"`  // every node in the cluster (leader included)
+	Nodes []NodeConfig `yaml:"nodes"` // every node in the cluster (leader included)
 }
 
 type NodeConfig struct {
@@ -106,14 +105,10 @@ func (c *Config) validate() error {
 		return fmt.Errorf("heartbeat.interval must be positive")
 	}
 
-	if c.Cluster.Leader == "" {
-		return fmt.Errorf("cluster.leader is required")
-	}
 	if len(c.Cluster.Nodes) == 0 {
 		return fmt.Errorf("cluster.nodes must list at least one node")
 	}
 
-	leaderFound := false
 	seen := make(map[string]bool)
 	for _, n := range c.Cluster.Nodes {
 		if n.IP == "" {
@@ -123,12 +118,6 @@ func (c *Config) validate() error {
 			return fmt.Errorf("duplicate node %q", n.IP)
 		}
 		seen[n.IP] = true
-		if n.IP == c.Cluster.Leader {
-			leaderFound = true
-		}
-	}
-	if !leaderFound {
-		return fmt.Errorf("cluster.leader %q is not listed in cluster.nodes", c.Cluster.Leader)
 	}
 	return nil
 }

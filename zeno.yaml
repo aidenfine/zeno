@@ -20,9 +20,6 @@ storage:
   fsync_interval: 1s
 
 cluster:
-  leader: 10.10.1.10
-  # Every node in the cluster (leader included). This single list replaces
-  # the maps that used to be hard coded in the source.
   nodes:
     - ip: 10.10.1.10
       name: zeno-a1

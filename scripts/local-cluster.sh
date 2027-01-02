@@ -26,7 +26,6 @@ awk -v count="$count" 'BEGIN {
     print "  cluster:"
     print "    content: |"
     print "      cluster:"
-    print "        leader: node-1"
     print "        nodes:"
     for (i = 1; i <= count; i++) {
         print "          - ip: node-" i
